@@ -1,0 +1,12 @@
+{
+  "name": "cutover",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reconcile benefit elections against payroll and route exception reports through an idempotent outbox.",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs automation/*.test.cjs",
+    "demo": "node cli.cjs demo",
+    "start": "node cli.cjs serve"
+  }
+}

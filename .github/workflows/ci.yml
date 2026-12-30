@@ -1,0 +1,39 @@
+name: Payroll preflight
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: Fictional payroll batch
+        type: choice
+        required: true
+        default: review
+        options: [review, ready, ambiguous]
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: node --check src/ui.js
+      - run: npm test
+      - name: Process the batch twice and verify a single handoff
+        if: matrix.node == 22 && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          BATCH: ${{ inputs.batch || 'review' }}
+        run: |
+          case "$BATCH" in review|ready|ambiguous) ;; *) exit 2 ;; esac
+          node summary.cjs "$BATCH" >> "$GITHUB_STEP_SUMMARY"

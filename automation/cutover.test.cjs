@@ -1,0 +1,193 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { runInNewContext } = require('node:vm');
+const { openStore } = require('../src/store.cjs');
+const { createServer } = require('../src/server.cjs');
+const examples = require('../src/demo.js');
+const flow = require('./cutover.json');
+const execute = process.env.CUTOVER_ENGINE_DIR ? require('./engine.cjs') : walk;
+
+// Portable contract check for the exact subset of nodes in this trusted export.
+// Only expressions checked into the repo are code. Fixtures are passed as data.
+async function walk(graph, entry, body, request = {}) {
+  const nodes = new Map(graph.nodes.map(n => [n.name, n]));
+  const results = new Map();
+  let json = body ? { body, headers: { 'content-type': 'application/json', ...request.headers } } : {};
+  let name = entry;
+  function evaluate(source) {
+    if (!source.startsWith('={{')) return source;
+    const $ = key => ({ first: () => ({ json: results.get(key) }) });
+    return runInNewContext(source.slice(3, -2), { $json: json, $ }, { timeout: 300 });
+  }
+  for (let i = 0; i < graph.nodes.length; i++) {
+    const { type, parameters: p } = nodes.get(name);
+    let output = 0;
+    switch (type.split('.')[1]) {
+      case 'manualTrigger':
+      case 'webhook':
+        break;
+      case 'set':
+        json = p.mode === 'raw' ? JSON.parse(p.jsonOutput)
+          : Object.fromEntries(p.assignments.assignments.map(a => [a.name, evaluate(a.value)]));
+        break;
+      case 'httpRequest': {
+        const result = await fetch(p.url, {
+          method: p.method, headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(evaluate(p.jsonBody)), redirect: 'error',
+          signal: AbortSignal.timeout(p.options.timeout),
+        });
+        json = { statusCode: result.status, body: await result.json() };
+        break;
+      }
+      case 'if': {
+        const [condition] = p.conditions.conditions;
+        assert.equal(condition.operator.operation, 'true');
+        output = evaluate(condition.leftValue) === true ? 0 : 1;
+        break;
+      }
+      case 'stopAndError':
+        return { node: name, error: evaluate(p.errorMessage) };
+      default:
+        assert.fail('Unsupported node ' + type);
+    }
+    results.set(name, json);
+    if (!graph.connections[name]) return { node: name, receipt: json };
+    name = graph.connections[name].main[output][0].node;
+  }
+  assert.fail('Unexpected cycle');
+}
+
+async function fixture(t, adapt = store => store) {
+  const store = openStore(':memory:');
+  const server = createServer(adapt(store));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(() => { store.close(); resolve(); })));
+  const run = (body, request) => {
+    const graph = structuredClone(flow);
+    for (const { type, parameters } of graph.nodes) {
+      if (type !== 'n8n-nodes-base.httpRequest') continue;
+      assert.match(parameters.url, /^http:\/\/127\.0\.0\.1:4317\/api\/(runs|outbox)$/);
+      parameters.url = parameters.url.replace(':4317/', ':' + server.address().port + '/');
+    }
+    return execute(graph, body ? 'Receive launch' : 'Run example', body, request);
+  };
+  return { store, run, server };
+}
+
+test('inactive local workflow has valid links, bounded retries and no credentials', () => {
+  const names = new Set(flow.nodes.map(n => n.name));
+  assert.equal(names.size, flow.nodes.length);
+  assert.equal(flow.active, false);
+  assert.equal(flow.settings.saveDataSuccessExecution, 'none');
+  assert.equal(flow.settings.saveDataErrorExecution, 'none');
+  for (const n of flow.nodes) {
+    assert.equal(n.credentials, undefined);
+    if (n.type.endsWith('.webhook')) {
+      assert.equal(n.parameters.httpMethod, 'POST');
+      assert.equal(n.parameters.responseMode, 'lastNode');
+      assert.equal(n.parameters.options.ipWhitelist, '127.0.0.1,::1,::ffff:127.0.0.1');
+    }
+    if (n.type.endsWith('.httpRequest')) {
+      assert.equal(n.retryOnFail, true);
+      assert.equal(n.maxTries, 2);
+      assert.equal(n.parameters.options.redirect.redirect.followRedirects, false);
+      assert.equal(n.parameters.options.response.response.fullResponse, true);
+      assert.equal(n.parameters.options.response.response.neverError, true);
+    }
+    for (const link of flow.connections[n.name]?.main.flat() || []) assert.ok(names.has(link.node));
+  }
+});
+
+test('manual example holds launch and replay preserves the original receipt', async t => {
+  const { store, run } = await fixture(t);
+  const first = await run();
+  const replay = await run();
+  const rows = store.audit();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].varianceCents, -3600);
+  assert.equal(first.node, 'Return receipt');
+  assert.deepEqual(first.receipt, { runId: rows[0].runId, channel: 'ops-review', replayed: false });
+  assert.deepEqual(replay.receipt, { ...first.receipt, replayed: true });
+  assert.doesNotMatch(rows[0].message, /Asha|Sam|E00[12]/);
+});
+
+test('a clean webhook completes a previously interrupted run and matches CLI replay', async t => {
+  const { store, run } = await fixture(t);
+  const pending = store.run(examples.ready);
+  assert.equal(store.audit()[0].channel, null);
+  const { receipt } = await run(examples.ready);
+  assert.deepEqual(receipt, { runId: pending.runId, channel: 'launch-desk', replayed: false });
+  assert.equal(store.dispatch(examples.ready).handoff.replayed, true);
+});
+
+test('ambiguous elections with unknown variance escalate', async t => {
+  const { run, store } = await fixture(t);
+  const { receipt } = await run(examples.ambiguous);
+  assert.equal(receipt.channel, 'ops-review');
+  assert.equal(store.audit()[0].varianceCents, null);
+});
+
+test('bad files and reused IDs stop before queuing', async t => {
+  const { run, store } = await fixture(t);
+  assert.equal((await run({ eventId: 'bad' })).node, 'Do not queue');
+  store.run(examples.ready);
+  const result = await run({ ...examples.review, eventId: examples.ready.eventId });
+  assert.match(result.error, /conflict/i);
+  assert.deepEqual(store.audit().map(row => row.channel), [null]);
+});
+
+test('the bridge rejects browser origins and non-JSON posts', async t => {
+  const { run, store } = await fixture(t);
+  for (const headers of [{ origin: 'https://client.example' }, { 'content-type': 'text/plain' }]) {
+    assert.equal((await run(examples.ready, { headers })).node, 'Do not queue');
+  }
+  assert.equal(store.audit().length, 0);
+});
+
+test('an inconsistent ready response cannot pass the routing gate', async t => {
+  const { run, store } = await fixture(t, db => ({
+    ...db, run: input => ({ ...db.run(input), route: 'ready' }),
+  }));
+  assert.equal((await run(examples.review)).node, 'Do not queue');
+  assert.equal(store.audit()[0].channel, null);
+});
+
+test('a mismatched receipt fails visibly, then the original event restores certainty', async t => {
+  let first = true;
+  const { run, store } = await fixture(t, db => ({
+    ...db, outbox: input => {
+      const receipt = db.outbox(input);
+      if (!first) return receipt;
+      first = false;
+      return { ...receipt, runId: 'run-stale' };
+    },
+  }));
+  assert.equal((await run(examples.review)).node, 'Replay same event');
+  assert.equal((await run(examples.review)).receipt.replayed, true);
+  assert.equal(store.audit().length, 1);
+});
+
+if (process.env.CUTOVER_ENGINE_DIR) {
+  test('n8n webhook rejects a simulated off-host client', async t => {
+    const { run, store } = await fixture(t);
+    assert.equal((await run(examples.ready, { ip: '192.0.2.1' })).status, 403);
+    assert.equal(store.audit().length, 0);
+  });
+
+  test('n8n retries a dropped acknowledgement without duplicating the handoff', async t => {
+    const { run, store, server } = await fixture(t);
+    let attempts = 0;
+    server.prependListener('request', (request, response) => {
+      if (request.url !== '/api/outbox' || ++attempts !== 1) return;
+      // Simulate a disconnect after the first commit, before the client gets its receipt.
+      response.end = () => response.destroy();
+    });
+    const { receipt } = await run(examples.ready);
+    assert.equal(attempts, 2);
+    assert.equal(receipt.replayed, true);
+    assert.equal(store.audit().length, 1);
+  });
+}

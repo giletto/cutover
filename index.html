@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Compare benefit elections with payroll, investigate mismatches, and route an exception report from your browser. Fictional workflow demo.">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+  <title>Cutover · Payroll preflight</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="src/ui.css">
+  <script defer src="src/engine.js"></script>
+  <script defer src="src/demo.js"></script>
+  <script defer src="src/ui.js"></script>
+</head>
+<body>
+  <header><div class="bar box">
+    <a href="#reconcile" class="brand"><img width="34" height="34" src="mark.svg" alt="">Cutover</a>
+    <nav aria-label="Workspace">
+      <a href="#reconcile" aria-current="page"><span data-icon="grid"></span>Reconciliation</a>
+      <a href="#history"><span data-icon="clock"></span>Run history</a>
+      <a href="#outbox"><span data-icon="outbox"></span>Outbox <span id="count"></span></a>
+    </nav>
+    <div class="sandbox"><i></i>Sandbox</div>
+    <a href="https://github.com/giletto/cutover" class="code">GitHub <span data-icon="external"></span></a>
+  </div></header>
+  <main class="box">
+    <div class="intro">
+      <div><div class="eyebrow" id="eyebrow">Northline Studio &nbsp; / &nbsp; Benefits onboarding</div>
+      <h1 id="heading">Payroll preflight</h1></div>
+      <div class="actions">
+        <button id="edit"><span data-icon="file"></span>Edit inputs</button>
+        <button class="primary" id="run"><span data-icon="play"></span>Run next batch</button>
+      </div>
+    </div>
+    <div id="feedback" role="status"></div>
+    <section id="workspace" aria-label="Reconciliation results">
+      <div class="pipeline panel" id="pipeline"></div>
+      <section class="stats panel" id="stats" aria-label="Workflow totals"></section>
+      <div class="columns">
+        <section class="panel records" aria-label="Comparison by employee">
+          <div class="toolbar">
+            <div class="filters">
+              <button id="exceptions" aria-pressed="true">Exceptions <span id="issueCount"></span></button>
+              <button id="all" aria-pressed="false">All records <span id="allCount"></span></button>
+            </div>
+            <label class="search"><span data-icon="search"></span><input type="search" id="search" aria-label="Find employee" placeholder="Find employee"></label>
+          </div>
+          <div id="table"></div>
+          <div class="foot"><span id="page"></span>
+            <div class="pager">
+              <button id="prev" aria-label="Previous page"><span data-icon="back"></span></button>
+              <button id="next" aria-label="Next page"><span data-icon="right"></span></button>
+            </div>
+            <button id="download" class="link"><span data-icon="download"></span>Export report</button>
+          </div>
+        </section>
+        <div class="side">
+          <section class="panel handoff" id="handoff" aria-label="Automated handoff"></section>
+          <div class="panel scenarios"><h2>Test a workflow</h2>
+            <button data-example="review">Original payroll <span data-icon="arrow"></span></button>
+            <button data-example="ready">Corrected payroll <span data-icon="arrow"></span></button>
+            <button data-example="ambiguous">Conflicting elections <span data-icon="arrow"></span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="log" hidden aria-label="Session log"></section>
+    <footer>Fictional data · Session only · No messages sent or payroll changes made.</footer>
+  </main>
+  <dialog id="modal" aria-labelledby="title">
+    <div class="modal-head"><h2 id="title"></h2><button aria-label="Close dialog" id="close"><span data-icon="close"></span></button></div>
+    <div id="content"></div>
+  </dialog>
+  <noscript>This interactive demo requires JavaScript.</noscript>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "eventId": "northline-003",
+  "roster": "employee_id,name,plan\nE1041,Nora Flores,plus\nE1042,Leo Zhang,basic\nE1043,Mika Patel,basic\nE1044,Isa Santos,plus\nE1045,Robin Hill,waive\nE1046,Uma Singh,plus\nE1047,Lina Costa,basic\nE1048,Avery Park,basic\nE1049,Kit Turner,plus\nE1050,Emil Beck,waive\nE1051,Dana Cruz,plus\nE1052,Imani King,basic\nE1053,Rae Stone,basic\nE1054,Nina Bell,plus\nE1055,Felix Tan,waive\nE1056,Zoë Green,plus\nE1057,Jules Gray,basic\nE1058,Maya Lane,basic\nE1059,Alex Vale,plus\nE1060,Jo Chen,waive\nE1061,Ali James,plus\nE1062,Remy Ford,basic\nE1063,Jae Han,basic\nE1064,Aria Shah,plus\nE1041,Nora Flores,basic",
+  "deductions": "employee_id,plan,amount\nE1041,plus,95.00\nE1042,basic,42.00\nE1043,basic,42.00\nE1044,plus,95.00\nE1045,waive,0.00\nE1046,plus,95.00\nE1047,basic,42.00\nE1048,basic,42.00\nE1049,plus,95.00\nE1050,waive,0.00\nE1051,plus,95.00\nE1052,basic,42.00\nE1053,basic,42.00\nE1054,plus,95.00\nE1055,waive,0.00\nE1056,plus,95.00\nE1057,basic,42.00\nE1058,basic,42.00\nE1059,plus,95.00\nE1060,waive,0.00\nE1061,plus,95.00\nE1062,basic,42.00\nE1063,basic,42.00\nE1064,plus,95.00\nE1098,basic,42.00"
+}

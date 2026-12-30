@@ -1,0 +1,516 @@
+{
+  "name": "Cutover | Reconcile benefits deductions and queue the handoff",
+  "nodes": [
+    {
+      "id": "584dabfe-28e6-4869-bb79-81d93f20d5d3",
+      "name": "Run example",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "1945b94e-7f51-487f-88b2-2da918d441db",
+      "name": "Fictional shortfall",
+      "position": [
+        230,
+        0
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"body\": {\n    \"eventId\": \"demo-benefits-001\",\n    \"roster\": \"employee_id,name,plan\\nE001,Asha Reed,plus\\nE002,Sam Bell,basic\",\n    \"deductions\": \"employee_id,plan,amount\\nE001,plus,59.00\\nE002,basic,42.00\"\n  }\n}",
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "d054559c-ed33-4f14-85f9-95e4714eae74",
+      "name": "Receive launch",
+      "position": [
+        230,
+        235
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cutover-launch",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "104b6f3a-48d4-412b-9a33-dd7d50798a82"
+    },
+    {
+      "id": "bd4593bf-9e3c-4552-9404-f75f9af7ca6f",
+      "name": "Reconcile files",
+      "position": [
+        470,
+        120
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/runs",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ ($json.headers === undefined || ($json.headers.origin === undefined && ($json.headers['content-type'] || '').split(';')[0].trim().toLowerCase() === 'application/json')) && $json.body !== null && typeof $json.body === 'object' && !Array.isArray($json.body) ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Only accept JSON objects from a local service or the built-in example. Submit an empty object for rejected inputs so validation stops the run."
+    },
+    {
+      "id": "9924c0a1-834e-49dc-9929-11b36b08485e",
+      "name": "Valid reconciliation?",
+      "position": [
+        710,
+        120
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d7940724-aa4c-475a-bf9e-8d3508176719",
+              "leftValue": "={{ $json.statusCode === 200 && typeof $json.body?.runId === 'string' && $json.body.runId.length > 0 && Number.isSafeInteger($json.body.employees) && $json.body.employees > 0 && Number.isSafeInteger($json.body.issues) && $json.body.issues <= $json.body.employees && ($json.body.varianceCents === null || Number.isSafeInteger($json.body.varianceCents)) && typeof $json.body.suggestedMessage === 'string' && $json.body.suggestedMessage.length > 0 && $json.body.suggestedMessage.length <= 500 && (($json.body.route === 'review' && $json.body.issues > 0) || ($json.body.route === 'ready' && $json.body.issues === 0 && $json.body.varianceCents === 0)) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "A missing variance can indicate a conflicting election. Permit an unresolved total only for review. A clean handoff requires zero discrepancies and zero variance."
+    },
+    {
+      "id": "d2f5f650-98b7-4438-9eee-07adab49d10d",
+      "name": "Do not queue",
+      "position": [
+        955,
+        355
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ $json.statusCode === 409 ? 'Event ID conflict. Use a new ID for corrected files.' : 'Reconciliation rejected or unexpected result. Check the local API and both CSV files.' }}"
+      }
+    },
+    {
+      "id": "aa0b428c-d210-4805-81bb-84b7e4afa3cf",
+      "name": "Needs review?",
+      "position": [
+        955,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cb4dc4f7-a711-4564-9550-6997eae0a17c",
+              "leftValue": "={{ $json.body.route === 'review' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3a9f4b3e-d35e-4fcc-8e60-60ec1d8fde29",
+      "name": "Escalate discrepancies",
+      "position": [
+        1200,
+        -110
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "063a7900-eb29-437c-a8c3-2cedbe819b75",
+              "name": "runId",
+              "type": "string",
+              "value": "={{ $json.body.runId }}"
+            },
+            {
+              "id": "0e389e39-c8ad-4678-9bb4-d3f1ae4c3f0a",
+              "name": "channel",
+              "type": "string",
+              "value": "ops-review"
+            },
+            {
+              "id": "0ac52ff8-da81-43bd-ada2-5ff3f6623617",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body.suggestedMessage }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      }
+    },
+    {
+      "id": "4e75bd2c-7fd3-4b3f-8c26-9a97e01d6c07",
+      "name": "Prepare handoff",
+      "position": [
+        1200,
+        130
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "58c80d1a-87fd-4791-b4a2-a83f7df126de",
+              "name": "runId",
+              "type": "string",
+              "value": "={{ $json.body.runId }}"
+            },
+            {
+              "id": "48cbf4cf-19e2-4747-b64f-49947e0a6b25",
+              "name": "channel",
+              "type": "string",
+              "value": "launch-desk"
+            },
+            {
+              "id": "658e7c93-2dd7-47bd-a90f-f78603f4976f",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body.suggestedMessage }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      }
+    },
+    {
+      "id": "e47e50f2-95b8-45f3-b2f8-3d5aa3c2137c",
+      "name": "Queue locally",
+      "position": [
+        1440,
+        0
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/outbox",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "b8fcd0ac-6d78-48e3-a79b-344593a57a01",
+      "name": "Receipt confirmed?",
+      "position": [
+        1670,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "306b2f60-b92e-45c3-bb18-8ead6ca71e0f",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.runId === $('Reconcile files').first().json.body.runId && typeof $json.body.replayed === 'boolean' && $json.body.channel === ($('Reconcile files').first().json.body.route === 'review' ? 'ops-review' : 'launch-desk') && $json.body.message === $('Reconcile files').first().json.body.suggestedMessage }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Match this receipt to the reconciled run, channel and message. A replay is safe when both API calls are repeated unchanged."
+    },
+    {
+      "id": "fc6d5b9f-8560-404c-9d16-6afe548e9b5f",
+      "name": "Replay same event",
+      "position": [
+        1910,
+        130
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "No confirmed receipt. Fix the local API if needed, then replay the same event ID and unchanged files."
+      }
+    },
+    {
+      "id": "5232dc09-f749-4ec0-9f93-778c43de210f",
+      "name": "Return receipt",
+      "position": [
+        1910,
+        -110
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "250b4622-33d5-403c-9db5-69a37afe423c",
+              "name": "runId",
+              "type": "string",
+              "value": "={{ $json.body.runId }}"
+            },
+            {
+              "id": "86f60cb3-1435-4ad4-bd5a-5dbfa56033ad",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $json.body.channel }}"
+            },
+            {
+              "id": "ced420d3-2849-437f-957f-e840b765f1a0",
+              "name": "replayed",
+              "type": "boolean",
+              "value": "={{ $json.body.replayed }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run example": {
+      "main": [
+        [
+          {
+            "node": "Fictional shortfall",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive launch": {
+      "main": [
+        [
+          {
+            "node": "Reconcile files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile files": {
+      "main": [
+        [
+          {
+            "node": "Valid reconciliation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid reconciliation?": {
+      "main": [
+        [
+          {
+            "node": "Needs review?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Do not queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs review?": {
+      "main": [
+        [
+          {
+            "node": "Escalate discrepancies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare handoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate discrepancies": {
+      "main": [
+        [
+          {
+            "node": "Queue locally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare handoff": {
+      "main": [
+        [
+          {
+            "node": "Queue locally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue locally": {
+      "main": [
+        [
+          {
+            "node": "Receipt confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receipt confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replay same event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fictional shortfall": {
+      "main": [
+        [
+          {
+            "node": "Reconcile files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 60
+  }
+}
