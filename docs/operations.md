@@ -16,7 +16,7 @@ One event represents one client's single pay period. Give every revision a uniqu
 
 Use the exact headers shown. A file can have up to 2,000 rows and 250,000 JavaScript string units. Single-line fields support CSV quoting and doubled quotes. The parser allows a leading BOM, LF and CRLF. Control characters, extra fields, embedded newlines and unknown plans fail validation. IDs are case-sensitive. Employee IDs start with an uppercase ASCII letter followed by 1–23 uppercase letters, digits or hyphens. Names are labels only. Each amount has two decimal places and at most six integer digits.
 
-The [engine](../src/engine.js) uses integer cents and a fixed fictional rate card of $42 for basic, $95 for plus and $0 for waive. A waived election can omit its deduction. Missing paid rows, plan mismatches, repeated IDs and payroll-only IDs require review even when the dollars cancel out. A payroll-only ID has no authorized election so its expected amount is zero for this comparison. A duplicate election has no unambiguous expected amount. Both aggregates become null.
+The [engine](../src/engine.js) uses integer cents and a default fictional rate card of $42 for basic, $95 for plus and $0 for waive. A waived election can omit its deduction. Missing paid rows, plan mismatches, repeated IDs and payroll-only IDs require review even when the dollars cancel out. A payroll-only ID has no authorized election so its expected amount is zero for this comparison. A duplicate election has no unambiguous expected amount. Both aggregates become null.
 
 **Net** sums actual minus expected across the union of IDs. **Gross** sums the absolute differences per ID. Neither number overrides an exception. A report counts one exception per affected ID and retains every applicable reason. Source lines include the header as line 1.
 
@@ -24,7 +24,30 @@ The [engine](../src/engine.js) uses integer cents and a fixed fictional rate car
 
 Use a dedicated working directory. The CLI creates `cutover.sqlite` there unless `CUTOVER_DB` points to another dedicated file. Use `node cli.cjs run examples/review.json` to process one event. Each `node cli.cjs inbox examples` call scans top-level JSON files in sorted order. It neither monitors the folder nor moves the originals. Write complete files before starting the batch. Invalid items return a one-based position and a safe error while later files continue. The process exits nonzero if any item failed.
 
-Run `node cli.cjs audit` to inspect previously committed results. An empty channel means reconciliation completed before the handoff was queued. Replay the identical input to finish that step. Reusing an event ID with changed CSV strings, even just reordered lines, is a conflict. Assign a new ID for a correction. Different event IDs are independent, even for identical files.
+Run `node cli.cjs audit` to inspect previously committed results. An empty channel means reconciliation completed before the handoff was queued. Replay the identical input to finish that step. Reusing an event ID with changed CSV strings, even just reordered lines, is a conflict. Assign a new ID for a correction. Standalone events use independent IDs. A scoped correction must link to the latest eligible event.
+
+## Versioned batches and human decisions
+
+The original three fields still support standalone comparisons. To use the review workflow, also supply the following `batch` object. See the [first delivery](../examples/signoff/review.json) and its [replacement](../examples/signoff/ready.json). Do not feed the decision files to `inbox`. Use `decide` for those.
+
+```json
+{"client":"northline","period":"2026-06","rateCard":"NL-26A","replaces":null}
+```
+
+| Client | Card | Inclusive months in 2026 | Basic | Plus |
+| --- | --- | --- | ---: | ---: |
+| northline | NL-26A | January–June | $42 | $95 |
+| northline | NL-26B | July–December | $45 | $98 |
+| orchid | OR-26 | January–December | $39 | $90 |
+
+Waivers cost zero. The client, month and card must agree. First submissions use `replaces: null`. A correction uses the previous event ID and a new event ID of its own. It must preserve the client, month, rate card and set of roster IDs. Resolve a roster change outside this exercise.
+
+1. An intake operator submits a batch. Exceptions block sign-off. A balanced batch reaches operations only after a handoff has been recorded.
+2. Run `node cli.cjs decide examples/signoff/verify.json` on the balanced replacement. The reviewer must have verification duties and differ from the submitter.
+3. Run `node cli.cjs decide examples/signoff/approve.json`. A controller with approval duties must be different from both earlier actors. Both decisions require an exact `expectedStep` from the current history length.
+4. To stop a pending review, use the current reviewer and step with `"action":"return"` and a reason of `source`, `period` or `consent`. Only a blocked or returned batch can be replaced. Its audit links to its successor, which starts a fresh review.
+
+An approval never releases funds. Retrying an event returns its stored comparison and original routing. It cannot reopen a superseded case or insert a second receipt. Existing standalone reports stay readable with the additive review tables. They cannot be approved retroactively.
 
 ## Local HTTP interface
 
@@ -41,7 +64,7 @@ curl --fail-with-body -H 'Content-Type: application/json' \
 | `/api/runs` | Event | Run ID, event ID, route, unique IDs counted as employees, issue count, variance in cents, replay flag and suggested message. |
 | `/api/outbox` | Run ID, channel and exact suggested message | Handoff receipt, including whether it already existed. |
 
-The last two endpoints support n8n's separate routing decision. The service verifies both channel and text against the stored report. The [store](../src/store.cjs) serializes each mutation with an immediate transaction. A unique event ID and a unique outbox key per run prevent duplicate committed rows. A digest of the two CSV strings detects conflicting retries. There is no delivery guarantee to a third-party provider.
+The CLI server accepts scoped batches only for `northline` and also allows the original standalone examples. HTTP exposes no decision route. The last two endpoints support n8n's separate routing decision. The service verifies both channel and text against the stored report. The [store](../src/store.cjs) serializes each mutation with an immediate transaction. A unique event ID and a unique outbox key per run prevent duplicate committed rows. A digest of both CSV strings and any batch metadata detects conflicting retries. There is no delivery guarantee to a third-party provider.
 
 | Status | Recovery |
 | --- | --- |
@@ -52,6 +75,6 @@ The last two endpoints support n8n's separate routing decision. The service veri
 
 ## Deployment limits
 
-Use fictional data only. The public site is independent of the local service. Its in-memory state lasts until reload. The database stores IDs for events and runs, hashes, monetary summaries, exception line numbers, timestamps and handoff text. The original CSVs stay with the caller. SQLite has no application-level encryption here. Loopback clients have no authentication. Do not expose the service to a network.
+Use fictional data only. The public site is independent of the local service. Its in-memory state lasts until reload. The database stores IDs for events and runs, hashes, monetary summaries, exception line numbers, timestamps, handoff text, scoped metadata, roster fingerprints and reviewer decisions. The original CSVs stay with the caller. SQLite has no application-level encryption here. Loopback clients have no authentication. Do not expose the service to a network.
 
 A real rollout would require tenant-level access checks, protected storage, retention rules, approved pay-period rate versions, currency handling and a provider-specific delivery contract. The fixture rules make no claims about payroll law or employee entitlements.

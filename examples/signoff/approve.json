@@ -1,0 +1,7 @@
+{
+  "actor": "alex",
+  "action": "approve",
+  "reason": "authorized",
+  "expectedStep": 2,
+  "eventId": "nl-june-v2"
+}

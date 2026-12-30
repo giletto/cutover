@@ -1,0 +1,7 @@
+{
+  "actor": "noa",
+  "action": "verify",
+  "reason": "balanced",
+  "expectedStep": 1,
+  "eventId": "nl-june-v2"
+}

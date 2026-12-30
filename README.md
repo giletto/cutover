@@ -8,12 +8,15 @@ Cutover reconciles the two files by employee ID, records the source lines and ro
 
 ![Cutover showing the four source discrepancies, variance totals and the simulated operations handoff](docs/preview.png)
 
+[Review the corrected batch, its original event and its independent reviewer](docs/review.png) · [Mobile view](docs/mobile.png)
+
 ## Try the failure case
 
 1. Open **Isa Santos** in [the workspace](https://giletto.github.io/cutover/). Payroll lines 5 and 25 each charge $95 against one $95 election.
 2. Choose **Replay event**, then **Outbox**. The original message is still the only handoff.
-3. Open **Reconciliation → Run next batch → Corrected payroll**. All 24 records match. The clean handoff goes to the launch desk.
-4. Choose **Conflicting elections**. An employee now has two different elections. Cutover withholds both totals until the ambiguity is resolved.
+3. Return to **Reconciliation**. Select **Exceptions open → Run corrected payroll**. All 24 records now match. The June correction links to the original and still needs approval.
+4. In the operations check, try the submitter, Iris Lee. The decision is blocked. Confirm with Noa Cruz and then Alex Lim. Inspect the review history or download the receipt.
+5. Choose **July rate change** to see the same corrected payroll checked against a new rate card. Twenty deductions are now short by $3 each. **Conflicting elections** shows why an ambiguous roster blocks both totals.
 
 The browser uses the same comparison rules as the server and an in-memory queue. Reload to reset. The 13-node n8n workflow runs locally against the HTTP service.
 
@@ -54,6 +57,20 @@ node cli.cjs audit
 
 The two inbox runs leave three reports and three handoffs in a fresh database. To run the webhook bridge use `npm start` and follow the [n8n import and recovery guide](automation/README.md). The [operator guide](docs/operations.md) covers the input format, API and retry rules.
 
+### Reproduce an independent review
+
+Use a fresh local database and run the commands in order. The two reviewers can also return a batch with a reason. A replacement starts its own checks.
+
+```sh
+node cli.cjs run examples/signoff/review.json
+node cli.cjs run examples/signoff/ready.json
+node cli.cjs decide examples/signoff/verify.json
+node cli.cjs decide examples/signoff/approve.json
+node cli.cjs audit
+```
+
+The [review rules](src/review.js) check client, pay period, roster, rate version, reviewer duty and the expected decision step. [Sign-off tests](tests/signoff.test.cjs) also cover stale decisions, competing reviewers and replay after a rules change. Reviewer identities are fictional selections. Production use requires a trusted identity service.
+
 ### Evidence
 
 | [Fictional event](examples/) | IDs | Flagged | Net | Gross | Route |
@@ -61,9 +78,22 @@ The two inbox runs leave three reports and three handoffs in a fresh database. T
 | Original payroll | 24 | 4 | +$70 | $226 | ops-review |
 | Corrected payroll | 24 | 0 | $0 | $0 | launch-desk |
 | Conflicting elections | 25 | 2 | Pending | Pending | ops-review |
+| July renewal with June prices | 24 | 20 | −$60 | $60 | ops-review |
 
 - [Rule tests](tests/core.test.cjs) cover offsetting errors, conflicting elections, waivers, CSV quoting, row order and malformed amounts.
 - [Service tests](tests/service.test.cjs) submit ten concurrent retries and exercise recovery across process restarts.
 - [Workflow tests](automation/cutover.test.cjs) cover both routes and invalid receipts. The optional native n8n test drops an HTTP acknowledgement after commit. The retry returns the original handoff. See [reproduction details](automation/README.md#reproduce-the-checks).
+
+### Browser verification
+
+The [browser scenarios](browser/scenarios.cjs) use Playwright Core with installed Chrome and axe-core. They cover corrections, return for review, approval, replay, malformed inputs, exports, accessibility rules and responsive layouts.
+
+CI runs the offline workflow. The live check targets the public Pages URL. Run either check locally after installing the test packages.
+
+```sh
+npm ci --prefix browser --ignore-scripts
+npm --prefix browser run check
+npm --prefix browser run check:live
+```
 
 All people, rates and client data are fictional. The outbox simulates an internal queue. Nothing posts to a provider, changes a deduction or authorizes payroll.

@@ -967,3 +967,89 @@ dialog::backdrop {
     display: none;
   }
 }
+.approval-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid #dedaf7;
+  border-top: 0;
+  background: #f1effd;
+  color: #392f79;
+  border-radius: 0 0 13px 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.approval-strip b {
+  margin-right: 16px;
+}
+.approval-strip button {
+  background: white;
+  border-color: #d2c9f3;
+  color: var(--accent);
+  padding: 7px 10px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.pipeline {
+  border-radius: 15px 15px 0 0;
+}
+.audit {
+  padding-left: 23px;
+}
+.audit li {
+  margin-bottom: 10px;
+}
+.scope {
+  color: var(--accent);
+}
+#content select {
+  display: block;
+  width: 100%;
+  border: 1px solid #c9cdd8;
+  background: white;
+  padding: 10px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  margin-top: 5px;
+}
+#content label.consent {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 450;
+}
+#content .consent input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#content .link {
+  margin-left: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.receipt:not(:empty) {
+  color: #e5defb;
+  padding-top: 10px;
+  font-size: 13px;
+}
+@media (max-width: 660px) {
+  .approval-strip {
+    padding: 10px 12px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .approval-strip b {
+    display: block;
+    margin: 0;
+  }
+  .approval-strip button {
+    font-size: 12px;
+  }
+}

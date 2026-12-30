@@ -123,6 +123,24 @@ test('a clean webhook completes a previously interrupted run and matches CLI rep
   assert.equal(store.dispatch(examples.ready).handoff.replayed, true);
 });
 
+test('scoped webhook hands off a correction without bypassing independent sign-off', async t => {
+  const { run, store } = await fixture(t);
+  const { review, ready } = require('../src/launch.js');
+  const verify = require('../examples/signoff/verify.json');
+  const approve = require('../examples/signoff/approve.json');
+  assert.equal((await run(review)).receipt.channel, 'ops-review');
+  assert.equal((await run(ready)).receipt.channel, 'launch-desk');
+  const [held, corrected] = store.audit();
+  assert.equal(held.history.at(-1).replacement, ready.eventId);
+  assert.equal(corrected.history.at(-1).status, 'pending');
+  assert.throws(() => store.decide({ ...verify, actor: 'iris' }), /different reviewer/);
+  assert.equal(store.decide(verify).status, 'verified');
+  assert.equal(store.decide(approve).status, 'approved');
+  assert.equal((await run(ready)).receipt.replayed, true);
+  assert.equal(store.audit().length, 2);
+  assert.equal(store.audit()[1].history.length, 3);
+});
+
 test('ambiguous elections with unknown variance escalate', async t => {
   const { run, store } = await fixture(t);
   const { receipt } = await run(examples.ambiguous);

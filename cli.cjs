@@ -18,10 +18,12 @@ function intake(filename) {
   return JSON.parse(text);
 }
 function main() {
-  const valid = ['demo', 'run', 'inbox', 'serve', 'audit'].includes(command);
-  const needsSource = ['run', 'inbox'].includes(command);
+  const valid = ['demo', 'run', 'inbox', 'serve', 'audit', 'decide'].includes(command);
+  const needsSource = ['run', 'inbox', 'decide'].includes(command);
   if (!valid || needsSource !== Boolean(source) || rest.length) {
-    console.error('Usage: node cli.cjs demo | run FILE.json | inbox DIR | serve | audit');
+    console.error(
+      'Usage: node cli.cjs demo | run FILE.json | inbox DIR | serve | audit | decide DECISION.json',
+    );
     process.exitCode = 2;
     return;
   }
@@ -39,8 +41,9 @@ function main() {
   }
   try {
     if (command === 'demo')
-      print([examples.review, examples.review, examples.ready].map(store.dispatch));
+      print([examples.review, examples.review, examples.ready].map((input) => store.dispatch(input)));
     if (command === 'run') print(store.dispatch(intake(source)));
+    if (command === 'decide') print(store.decide(intake(source)));
     if (command === 'audit') print(store.audit());
     if (command === 'inbox') {
       const files = fs

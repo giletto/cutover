@@ -36,6 +36,17 @@
     el.innerHTML = icon(el.dataset.icon);
   });
   const runs = new Map();
+  const { operators, labels, submit, decide } = LaunchReview;
+  const examples = launchCases;
+  const currentStatus = (run) => run.history.at(-1)?.status;
+  function loadExample(key) {
+    try {
+      run(examples[key]);
+    } catch (error) {
+      $('feedback').textContent = error.message;
+    }
+    $('feedback').scrollIntoView({ block: 'nearest' });
+  }
   let active;
   let page = 0;
   let issuesOnly = true;
@@ -48,11 +59,30 @@
     if (sample && (input.roster !== sample.roster || input.deductions !== sample.deductions))
       throw new Error('This event ID belongs to a demo. Use a new ID for edited files.');
     const prior = runs.get(input.eventId);
-    if (prior && (input.roster !== prior.input.roster || input.deductions !== prior.input.deductions))
+    if (
+      prior &&
+      (input.roster !== prior.input.roster ||
+        input.deductions !== prior.input.deductions ||
+        JSON.stringify(prior.input.batch) !== JSON.stringify(input.batch))
+    )
       throw new Error('This event ID is already recorded. Use a new ID for changed files.');
     if (!prior) {
       const result = reconcile(input);
-      runs.set(input.eventId, { input, result, message: handoff(result.summary), replays: 0 });
+      const history = [];
+      if (input.batch) {
+        const b = input.batch;
+        const prev = [...runs.values()]
+          .reverse()
+          .find((r) => r.input.batch?.client === b.client && r.input.batch.period === b.period);
+        const prior = prev ? { ...prev.result.summary, status: currentStatus(prev) } : null;
+        const same =
+          prev &&
+          JSON.stringify(Cutover.population(prev.result)) === JSON.stringify(Cutover.population(result));
+        const { first, replaced } = submit(result.summary, prior, same, new Date().toISOString());
+        if (replaced) prev.history.push(replaced);
+        history.push(first);
+      }
+      runs.set(input.eventId, { input, result, message: handoff(result.summary), replays: 0, history });
     } else prior.replays++;
     if (initial) {
       active = runs.get(input.eventId);
@@ -106,11 +136,17 @@
         '</p>' +
         [...runs.values()]
           .reverse()
-          .map(({ result, message, replays }) => {
+          .map(({ result, message, replays, history }) => {
             const s = result.summary;
             return `<button class="entry panel" data-run="${s.eventId}"><b>${s.eventId}</b><span>${
               section === 'history'
-                ? s.employees + ' records · ' + s.issues + ' flagged · ' + replays + ' replays'
+                ? s.employees +
+                  ' records · ' +
+                  s.issues +
+                  ' flagged · ' +
+                  replays +
+                  ' replays' +
+                  (history.length ? ' · ' + labels[history.at(-1).status] : '')
                 : '#' + message.channel + ' · ' + message.message
             }</span>${icon('right')}</button>`;
           })
@@ -119,6 +155,15 @@
     }
     const { summary: s, grossCents } = active.result;
     const { channel, message } = active.message;
+    const status = currentStatus(active);
+    const context = s.batch;
+    $('approvalStrip').innerHTML = context
+      ? `<div><b>Northline Studio</b><span>${context.period} &nbsp;·&nbsp; Card ${context.rateCard}</span></div>
+      <button id="signoff">${labels[status]} ${icon('right')}</button>`
+      : '<span>Standalone comparison · No client or approval attached</span>';
+    if (context) $('signoff').onclick = approval;
+    const reviewLabel = status ? labels[status] : s.issues ? 'Launch on hold' : 'Rates match';
+    const settled = status === 'approved' || (!status && !s.issues);
     const stages = [
       ['file', 'Import CSVs', '2 files parsed'],
       ['compare', 'Join by ID', s.employees + ' unique IDs'],
@@ -137,11 +182,13 @@
     $('stats').innerHTML = `
       <div class="match"><small>Matched records</small><strong>${matched}<em> / ${s.employees}</em></strong>
       <div class="meter" aria-hidden="true">${'<i></i>'.repeat(marks)}${'<i class="flag"></i>'.repeat(cells - marks)}</div></div>
-      <div><small>Needs review</small><strong>${s.issues}</strong><span class="pill ${s.issues ? '' : 'green'}">${s.issues ? 'Launch on hold' : 'Ready to review'}</span></div>
+      <div><small>Needs review</small><strong>${s.issues}</strong><span class="pill ${settled ? 'green' : ''}">${reviewLabel}</span></div>
       <div><small>Net variance</small><strong>${difference(s.varianceCents)}</strong><small>Payroll − expected</small></div>
       <div><small>Gross variance</small><strong>${amount(grossCents)}</strong><small>Absolute differences</small></div>`;
-    $('handoff').innerHTML = `<div class="label">${icon('outbox')} Local outbox <span>Queued</span></div>
+    $('handoff').innerHTML =
+      `<div class="label">${icon('outbox')} Local outbox <span>${status === 'superseded' ? 'History' : 'Queued'}</span></div>
       <h2>${icon('hash')}${channel}</h2><p>${message}</p>
+      <small class="receipt">${active.replays ? active.replays + ' replays · 1 handoff' : ''}</small>
       <button id="replay">${icon('replay')}Replay event</button>`;
     $('replay').onclick = () => {
       run(active.input);
@@ -220,7 +267,12 @@
               ' · ' +
               row.plan +
               ' · ' +
-              money(row.cents ?? Cutover.rates[row.plan]) +
+              money(
+                row.cents ??
+                  r.expected ??
+                  Cutover.cards[active.input.batch?.rateCard]?.rates[row.plan] ??
+                  Cutover.rates[row.plan],
+              ) +
               '</p>',
           )
           .join('') || '<p>No row for this ID.</p>')
@@ -243,31 +295,139 @@
       edit();
     };
   }
-  function edit() {
+  function approval() {
+    const { summary: s } = active.result;
+    const log = active.history;
+    const status = currentStatus(active);
+    const step = log.length;
+    const duty = status === 'pending' ? 'verify' : 'approve';
+    const ready = status === 'pending' || status === 'verified';
+    const reasonLabels = LaunchReview.reasons;
+    const options = Object.entries(operators).filter(([, op]) => op.client === s.batch.client);
+    const recommendation = options.find(
+      ([key, op]) => op.duties.includes(duty) && !log.some((e) => e.actor === key),
+    )?.[0];
+    const canCorrect = ['blocked', 'returned'].includes(status);
+    const last = log.at(-1);
+    const info = {
+      blocked:
+        'A correction is required before sign-off. The replacement must include the same employee IDs.',
+      returned: 'The reviewer requested a new version. The original decisions stay in the history.',
+      superseded: 'The original report is retained. Continue with the replacement batch.',
+      pending:
+        'An operations reviewer must check the totals and source files. The submitter cannot verify their own work.',
+      verified: 'A controller who did not submit or check this batch must sign off separately.',
+      approved: 'The simulated review is complete. No payment or payroll instruction was sent.',
+    };
     dialog(
-      'Workflow inputs',
+      'Batch review',
+      `<div class="scope"><b>${s.eventId}</b> · ${s.batch.period} · ${s.batch.rateCard}</div>
+      <h3 id="reviewState">${labels[status]}</h3><p>${info[status]}</p>
+      <p>${s.issues} flagged of ${s.employees} IDs · Net ${amount(s.varianceCents)} · Gross ${amount(active.result.grossCents)}</p>
+      ${s.batch.replaces ? `<button class="link" id="prior">View original · ${s.batch.replaces}</button>` : ''}
+      <ol class="audit">${log
+        .map(
+          (e) => `<li><b>${operators[e.actor].name}</b> · ${labels[e.status]}
+        <small>${e.action === 'submit' ? 'Submitted' : reasonLabels[e.reason] || 'Replaced by ' + e.replacement} · ${new Date(e.at).toLocaleTimeString('en-US')}</small></li>`,
+        )
+        .join('')}</ol>
+      ${
+        ready
+          ? `<form id="decision">
+        <label>Simulate reviewer<select id="actor">${options.map(([key, op]) => `<option value="${key}" ${recommendation === key ? 'selected' : ''}>${op.name} · ${op.duties.join(' / ')}</option>`).join('')}</select></label>
+        <label>Decision<select id="decisionType">
+          <option value="${duty}">${duty === 'verify' ? 'Verify totals' : 'Sign off'}</option>
+          <option value="return">Request correction</option>
+        </select></label>
+        <label id="returnLabel" hidden>Reason<select id="returnReason"><option value="source">Source needs correction</option><option value="period">Check pay period</option><option value="consent">Missing client confirmation</option></select></label>
+        <label class="consent"><input type="checkbox" id="confirmed" required> I have reviewed the files and this decision.</label>
+        <div id="error" role="alert"></div><button class="primary">Record decision</button></form>`
+          : ''
+      }
+      ${canCorrect ? `<button class="primary" id="correction">${s.eventId === examples.review.eventId ? 'Run corrected payroll' : 'Submit a correction'}</button>` : ''}
+      ${last.replacement ? `<button id="replacement">View ${last.replacement}</button>` : ''}
+      ${status === 'approved' ? '<button id="receipt">Download review record</button>' : ''}`,
+    );
+    const visit = (id) => {
+      $('modal').close();
+      show(id);
+      approval();
+    };
+    if ($('prior')) $('prior').onclick = () => visit(s.batch.replaces);
+    if ($('replacement')) $('replacement').onclick = () => visit(last.replacement);
+    if ($('correction'))
+      $('correction').onclick = () => {
+        $('modal').close();
+        if (s.eventId === examples.review.eventId) {
+          loadExample('ready');
+          approval();
+        } else edit(true);
+      };
+    if ($('receipt')) $('receipt').onclick = download;
+    if (!ready) return;
+    $('decisionType').onchange = () => {
+      $('returnLabel').hidden = $('decisionType').value !== 'return';
+      $('confirmed').checked = false;
+    };
+    $('actor').onchange = $('returnReason').onchange = () => {
+      $('confirmed').checked = false;
+    };
+    $('decision').onsubmit = (e) => {
+      e.preventDefault();
+      const action = $('decisionType').value;
+      const reason =
+        action === 'return' ? $('returnReason').value : action === 'verify' ? 'balanced' : 'authorized';
+      try {
+        log.push(
+          decide(
+            s,
+            log,
+            { eventId: s.eventId, expectedStep: step, actor: $('actor').value, action, reason },
+            new Date().toISOString(),
+          ),
+        );
+        $('modal').close();
+        render();
+        $('feedback').textContent = 'Decision recorded · ' + labels[currentStatus(active)];
+        approval();
+      } catch (err) {
+        $('error').textContent = err.message;
+      }
+    };
+  }
+  function edit(correction = false) {
+    const batch = active.input.batch;
+    const prices = batch ? Cutover.cards[batch.rateCard].rates : Cutover.rates;
+    dialog(
+      correction ? 'Submit correction' : 'Workflow inputs',
       `<form id="inputs">
       <p>Use fictional data only. Each changed pair of files needs a new event ID. Nothing leaves this tab.</p>
-      <p>Per pay period · basic $42 · plus $95 · waive $0</p>
+      <p>${correction ? 'Replaces ' + active.input.eventId + ' · ' + batch.period + ' · ' + batch.rateCard : 'New IDs here use standalone rates ($42 basic, $95 plus). Use the review panel to submit a linked correction.'}</p>
+      <p>Current batch · basic ${money(prices.basic)} · plus ${money(prices.plus)} · waive $0</p>
       <label>Event ID<input name="eventId" maxlength="64" required></label>
       <label>Enrollment roster · CSV<textarea name="roster" spellcheck="false" rows="5" required></textarea></label>
       <label>Payroll deductions · CSV<textarea name="deductions" spellcheck="false" rows="5" required></textarea></label>
       <div id="error" role="alert"></div><button class="primary">Run workflow</button></form>`,
     );
     const form = $('inputs');
-    for (const [key, value] of Object.entries(active.input)) form.elements[key].value = value;
+    for (const key of ['eventId', 'roster', 'deductions']) form.elements[key].value = active.input[key];
+    if (correction) form.elements.eventId.value = 'revision-' + (runs.size + 1);
     form.onsubmit = (event) => {
       event.preventDefault();
       try {
-        run(Object.fromEntries(new FormData(form)));
+        const input = Object.fromEntries(new FormData(form));
+        if (correction) input.batch = { ...batch, replaces: active.input.eventId };
+        else if (input.eventId === active.input.eventId && batch) input.batch = batch;
+        run(input);
         $('modal').close();
+        if (correction) approval();
       } catch (err) {
         $('error').textContent = err.message;
       }
     };
   }
   $('close').onclick = () => $('modal').close();
-  $('edit').onclick = edit;
+  $('edit').onclick = () => edit();
   $('run').onclick = () => {
     dialog(
       'Run next batch',
@@ -275,6 +435,7 @@
       <button data-load="review">Original payroll · four exceptions</button>
       <button data-load="ready">Corrected payroll · clean handoff</button>
       <button data-load="ambiguous">Conflicting elections · unknown variance</button>
+      <button data-load="renewal">July rate change · old export</button>
       <button class="primary" id="custom">Enter custom CSVs</button>`,
     );
     $('custom').onclick = () => {
@@ -284,7 +445,7 @@
     document.querySelectorAll('[data-load]').forEach((btn) => {
       btn.onclick = () => {
         $('modal').close();
-        run(examples[btn.dataset.load]);
+        loadExample(btn.dataset.load);
       };
     });
   };
@@ -320,23 +481,23 @@
   };
   document.querySelectorAll('[data-example]').forEach((btn) => {
     btn.onclick = () => {
-      try {
-        run(examples[btn.dataset.example]);
-      } catch (err) {
-        $('feedback').textContent = err.message;
-      }
+      loadExample(btn.dataset.example);
     };
   });
-  $('download').onclick = () => {
-    const blob = new Blob([JSON.stringify(report(active.result), null, 2)], {
-      type: 'application/json',
-    });
+  $('download').onclick = download;
+  function download() {
+    const blob = new Blob(
+      [JSON.stringify({ ...report(active.result), history: active.history }, null, 2)],
+      {
+        type: 'application/json',
+      },
+    );
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = active.input.eventId + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  }
   window.onhashchange = () => {
     $('feedback').textContent = '';
     render();

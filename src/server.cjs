@@ -3,7 +3,9 @@ const http = require('node:http');
 const { InputError } = require('./engine');
 const { Conflict } = require('./store.cjs');
 
-function createServer(store) {
+// Scope comes from the trusted launcher, never the request body or headers.
+function createServer(store, client = 'northline') {
+  if (!['northline', 'orchid'].includes(client)) throw new Error('Unknown service client.');
   const routes = new Map([
     ['/api/runs', store.run],
     ['/api/outbox', store.outbox],
@@ -39,7 +41,7 @@ function createServer(store) {
       } catch {
         return respond(400, { error: 'Invalid JSON or UTF-8.' });
       }
-      respond(200, routes.get(req.url)(input));
+      respond(200, routes.get(req.url)(input, client));
     } catch (err) {
       if (err instanceof InputError) return respond(400, { error: err.message });
       if (err instanceof Conflict) return respond(409, { error: err.message });

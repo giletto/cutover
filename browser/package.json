@@ -1,0 +1,12 @@
+{
+  "name": "cutover-checks",
+  "private": true,
+  "scripts": {
+    "check": "node check.cjs",
+    "check:live": "node check.cjs --live"
+  },
+  "dependencies": {
+    "axe-core": "4.11.0",
+    "playwright-core": "1.56.1"
+  }
+}

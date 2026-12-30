@@ -3,6 +3,23 @@
 // A single reconciliation engine runs in the browser, CLI and webhook service.
 const Cutover = (() => {
   const rates = Object.freeze({ basic: 4200, plus: 9500, waive: 0 });
+  // An existing card is immutable. A price change gets a new, dated card.
+  const cards = Object.freeze({
+    'NL-26A': { client: 'northline', from: '2026-01', to: '2026-06', rates },
+    'NL-26B': {
+      client: 'northline',
+      from: '2026-07',
+      to: '2026-12',
+      rates: Object.freeze({ basic: 4500, plus: 9800, waive: 0 }),
+    },
+    'OR-26': {
+      client: 'orchid',
+      from: '2026-01',
+      to: '2026-12',
+      rates: Object.freeze({ basic: 3900, plus: 9000, waive: 0 }),
+    },
+  });
+  Object.values(cards).forEach(Object.freeze);
   const headers = { roster: 'employee_id,name,plan', deductions: 'employee_id,plan,amount' };
   const limit = 2000;
 
@@ -103,9 +120,9 @@ const Cutover = (() => {
     amount: ['Amount mismatch', 'Check the per-period rate against the payroll export.'],
     match: ['Matched', 'No action needed.'],
   };
-  function compare(id, elections = [], posted = []) {
+  function compare(id, elections = [], posted = [], prices = rates) {
     const election = elections[0];
-    const expected = elections.length > 1 ? null : election ? rates[election.plan] : 0;
+    const expected = elections.length > 1 ? null : election ? prices[election.plan] : 0;
     const actual = posted.reduce((sum, row) => sum + row.cents, 0);
     const problems = [];
     if (!election) problems.push('orphan');
@@ -128,17 +145,56 @@ const Cutover = (() => {
       problems,
     };
   }
-  function reconcile(input) {
-    fields(input, ['eventId', 'roster', 'deductions']);
+  function validId(value) {
+    return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
+  }
+  // Normalize structural fields before looking up a previously recorded decision.
+  function envelope(input) {
+    const scoped = input && Object.hasOwn(input, 'batch');
+    fields(
+      input,
+      scoped ? ['eventId', 'roster', 'deductions', 'batch'] : ['eventId', 'roster', 'deductions'],
+    );
     const { eventId, roster, deductions } = input;
     check(
-      typeof eventId === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(eventId),
+      validId(eventId),
       'Use a 1–64 character event ID with letters, digits, hyphens or underscores.',
     );
+    check(
+      typeof roster === 'string' &&
+        typeof deductions === 'string' &&
+        roster.length <= 250000 &&
+        deductions.length <= 250000,
+      'Expected two CSV files within size limits.',
+    );
+    if (!scoped) return { eventId, roster, deductions };
+    fields(input.batch, ['client', 'period', 'rateCard', 'replaces']);
+    const { client, period, rateCard, replaces } = input.batch;
+    check(
+      typeof client === 'string' &&
+        typeof rateCard === 'string' &&
+        typeof period === 'string' &&
+        /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(period) &&
+        (replaces === null || validId(replaces)),
+      'Check client, month, card and replacement ID.',
+    );
+    return { eventId, roster, deductions, batch: { client, period, rateCard, replaces } };
+  }
+  function reconcile(input) {
+    const { eventId, roster, deductions, batch } = envelope(input);
+    let prices = rates;
+    if (batch) {
+      const card = Object.hasOwn(cards, batch.rateCard) && cards[batch.rateCard];
+      check(
+        card && card.client === batch.client && batch.period >= card.from && batch.period <= card.to,
+        'No matching rate card for this client and period.',
+      );
+      prices = card.rates;
+    }
     const elections = parse(roster, 'roster');
     const payroll = parse(deductions, 'deductions');
     const ids = new Set([...elections.keys(), ...payroll.keys()]);
-    const rows = [...ids].map((id) => compare(id, elections.get(id), payroll.get(id)));
+    const rows = [...ids].map((id) => compare(id, elections.get(id), payroll.get(id), prices));
     const issues = rows.filter((row) => row.problems.length).length;
     const unresolved = rows.some((row) => row.difference === null);
     const varianceCents = unresolved ? null : rows.reduce((sum, row) => sum + row.difference, 0);
@@ -146,6 +202,7 @@ const Cutover = (() => {
     return {
       summary: {
         eventId,
+        ...(batch ? { batch } : {}),
         route: issues ? 'review' : 'ready',
         employees: rows.length,
         issues,
@@ -192,6 +249,25 @@ const Cutover = (() => {
         })),
     };
   }
-  return { rates, reasons, fields, check, InputError, money, reconcile, handoff, report };
+  function population(result) {
+    return result.rows
+      .filter((r) => r.elections.length)
+      .map((r) => r.id)
+      .sort();
+  }
+  return {
+    rates,
+    cards,
+    reasons,
+    fields,
+    check,
+    InputError,
+    money,
+    envelope,
+    reconcile,
+    handoff,
+    report,
+    population,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Cutover;

@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="src/ui.css">
   <script defer src="src/engine.js"></script>
   <script defer src="src/demo.js"></script>
+  <script defer src="src/review.js"></script>
+  <script defer src="src/launch.js"></script>
   <script defer src="src/ui.js"></script>
 </head>
 <body>
@@ -36,6 +38,7 @@
     <div id="feedback" role="status"></div>
     <section id="workspace" aria-label="Reconciliation results">
       <div class="pipeline panel" id="pipeline"></div>
+      <div class="approval-strip" id="approvalStrip"></div>
       <section class="stats panel" id="stats" aria-label="Workflow totals"></section>
       <div class="columns">
         <section class="panel records" aria-label="Comparison by employee">
@@ -61,6 +64,7 @@
             <button data-example="review">Original payroll <span data-icon="arrow"></span></button>
             <button data-example="ready">Corrected payroll <span data-icon="arrow"></span></button>
             <button data-example="ambiguous">Conflicting elections <span data-icon="arrow"></span></button>
+            <button data-example="renewal">July rate change <span data-icon="arrow"></span></button>
           </div>
         </div>
       </div>

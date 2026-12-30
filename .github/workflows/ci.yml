@@ -29,6 +29,11 @@ jobs:
           package-manager-cache: false
       - run: node --check src/ui.js
       - run: npm test
+      - name: Check the browser workflow at desktop and mobile sizes
+        if: matrix.node == 22
+        run: |
+          npm ci --prefix browser --ignore-scripts --no-audit --no-fund
+          npm --prefix browser run check
       - name: Process the batch twice and verify a single handoff
         if: matrix.node == 22 && github.event_name != 'pull_request'
         shell: bash

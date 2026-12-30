@@ -37,6 +37,10 @@ Expect `launch-desk` and the run ID in the receipt. Repeat the listening step wi
 
 **Local demo only.** The trigger allows loopback clients. The bridge rejects browser-origin and non-JSON input. Local processes can still submit events without authentication. Use fictional data only. The workflow disables execution history, but the active editor can display inputs. Cloud and separate container instances cannot reach this host's loopback address. If a network policy blocks local requests, use `npm run demo` or the portable tests. Keep network protections intact.
 
+### Check a corrected launch
+
+In a fresh database, send the [scoped June event](../examples/signoff/review.json), followed by the [corrected payroll](../examples/signoff/ready.json), to the same test webhook. Start a test listener before each call. The first handoff goes to operations. The replacement goes to the launch desk. The receipt is not an approval. Run the two [independent decisions](../README.md#reproduce-an-independent-review) from the CLI and inspect the history. Replaying the corrected webhook should reuse its original receipt without adding any decision.
+
 ## Recovery
 
 | Incident | What to do |
@@ -50,7 +54,7 @@ Both HTTP nodes use a five-second timeout, disable redirects and permit one retr
 
 ## Reproduce the checks
 
-`node --test automation/cutover.test.cjs` runs eight dependency-free contract tests. A small graph walker evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
+`node --test automation/cutover.test.cjs` runs nine dependency-free contract tests. A small graph walker evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
 
 For the **optional native engine checks**, run the following from the repository root in a POSIX shell. The packages are isolated from the app. The tar command selects only the original n8n nodes and shared utilities needed by this workflow. No n8n server, account, database or community nodes are required.
 
@@ -78,6 +82,6 @@ For the **optional native engine checks**, run the following from the repository
 )
 ```
 
-The [engine adapter](engine.cjs) ran the same eight checks plus two fault tests on Node 22.23.1 with n8n-core 2.50.20, n8n-workflow 2.50.16 and n8n-nodes-base 2.50.19. All ten passed. A simulated off-host request received 403 from the Webhook node. A deliberately dropped HTTP acknowledgement caused a retry after commit, leaving one outbox entry. Stop-node and socket errors are expected during these cases.
+The [engine adapter](engine.cjs) ran the same nine checks plus two fault tests on Node 22.23.1 with n8n-core 2.50.20, n8n-workflow 2.50.16 and n8n-nodes-base 2.50.19. All eleven passed. A simulated off-host request received 403 from the Webhook node. A deliberately dropped HTTP acknowledgement caused a retry after commit, leaving one outbox entry. Stop-node and socket errors are expected during these cases.
 
 Webhook requests use a simulated request context. The actual engine executes the graph and HTTP requests against Cutover. The n8n editor, public webhook registration, hosted runners and external delivery were outside these checks.
