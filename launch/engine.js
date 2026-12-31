@@ -286,19 +286,25 @@ const LaunchRoom = (() => {
           hasChoice ? { code: entry.code, choice: action.options[entry.option] } : { code: entry.code },
         );
       }
-    } else {
-      for (let n = 0; n < 24; n++) {
-        const action = next(s);
-        if (!action) return s;
-        advance(
-          s,
-          action.options.length ? { code: action.code, choice: action.options[0] } : { code: action.code },
-        );
-      }
-      fail('Step limit reached.');
-    }
+    } else return play(s, false);
     return s;
   }
+
+  function play(s, stopForReview) {
+    for (let n = 0; n < 24; n++) {
+      if (stopForReview && s.retired) return s;
+      const action = next(s);
+      if (!action) return s;
+      advance(s, action.options.length
+        ? { code: action.code, choice: action.options[0] }
+        : { code: action.code });
+    }
+    fail('Step limit reached.');
+  }
+
+  // The unattended route has no authority to resolve a late change. These
+  // steps are checked against the exported graph and real loopback requests.
+  const unattended = (scenario) => play(fresh(scenario), true);
 
   function receipt(s) {
     const v = inspect(s);
@@ -385,6 +391,6 @@ const LaunchRoom = (() => {
     return replay;
   }
 
-  return { cases, fresh, inspect, next, advance, run, receipt, verify, handoff, fromFile };
+  return { cases, fresh, inspect, next, advance, run, unattended, receipt, verify, handoff, fromFile };
 })();
 if (typeof module !== 'undefined') module.exports = LaunchRoom;

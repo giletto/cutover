@@ -15,6 +15,8 @@
   <script defer src="src/launch.js"></script>
   <script defer src="src/delivery.js"></script>
   <script defer src="launch/fixtures.js"></script>
+  <script defer src="src/variance.js"></script>
+  <script defer src="src/variance-view.js"></script>
   <script defer src="src/ui.js"></script>
 </head>
 <body>
@@ -72,8 +74,30 @@
       </div>
     </section>
     <section id="log" hidden aria-label="Session log"></section>
-    <footer>Fictional data · Session only · No messages sent or payroll changes made.</footer>
+    <footer>Fictional data · Session only · No messages sent or payroll changes made.
+      <a class="storyLink" href="replay/index.html" target="_blank" rel="noopener">Watch the workflow ↗</a>
+    </footer>
   </main>
+  <dialog id="variance" aria-labelledby="varianceTitle">
+    <div class="modal-head"><h2 id="varianceTitle">Where the totals differ</h2>
+      <button id="varianceClose" aria-label="Close preview"><span data-icon="close"></span></button>
+    </div>
+    <div class="scenario-body">
+      <p>Tick a row to see what happens if its difference is corrected. This preview leaves the original batch unchanged.</p>
+      <div class="estimate" aria-live="polite" aria-atomic="true">
+        <div><span>Net difference</span><strong id="netEstimate"></strong></div>
+        <div><span>Total across rows</span><strong id="grossEstimate"></strong></div>
+        <svg aria-hidden="true" viewBox="0 0 100 3" preserveAspectRatio="none">
+          <rect id="overBar" height="3"/><rect id="shortBar" height="3"/>
+        </svg>
+        <b id="overTotal"></b><b id="shortTotal"></b>
+      </div>
+      <div id="estimateRows"></div>
+      <div id="estimatePages"><button id="earlier">Previous</button><span id="estimateIndex"></span><button id="later">Next</button></div>
+      <p id="varianceStatus" role="status"></p>
+      <div class="estimate-actions"><button id="toggleAll"></button><button class="primary" id="toReview">Review original</button></div>
+    </div>
+  </dialog>
   <dialog id="modal" aria-labelledby="title">
     <div class="modal-head"><h2 id="title"></h2><button aria-label="Close dialog" id="close"><span data-icon="close"></span></button></div>
     <div id="content"></div>

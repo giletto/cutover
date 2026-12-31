@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="A 75-second screen recording of Cutover, Afterword and Briefbase. Jump to a chapter or open the corresponding interactive demo.">
+  <meta property="og:title" content="Operations automation in 75 seconds · giletto">
+  <meta property="og:image" content="https://giletto.github.io/cutover/docs/replay.png">
+  <title>Workflow replay · 75-second demonstration</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="replay.css">
+  <link rel="stylesheet" href="watch.css">
+  <script defer src="watch.js"></script>
+</head>
+<body>
+<header>
+  <div class="bound mast">
+    <a class="brand" href="index.html" data-demo>
+      <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" fill="#2442D5" rx="10"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="3.1"><path d="m9 11 7 7-7 7m9-14 7 7-7 7"/></g></svg>
+      Workflow replay
+    </a>
+    <a class="author" href="https://github.com/giletto">@giletto</a>
+    <nav aria-label="Demo">
+      <a href="index.html" data-demo>Interactive demo ↗</a>
+      <a class="source" href="https://github.com/giletto/cutover/tree/main/replay">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="bound">
+  <div class="intro">
+    <div>
+      <div class="section-id">75 seconds · Silent screen recording</div>
+      <h1>From payroll to proof.</h1>
+    </div>
+    <a class="download" href="benefits.mp4" download="Workflow-Replay.mp4">Download MP4 ↓</a>
+  </div>
+  <div class="theater">
+    <div>
+      <video id="movie" controls playsinline preload="metadata" poster="../docs/replay.png" aria-label="Benefits launch and three interactive experiments" aria-describedby="about">
+        <source src="benefits.mp4" type="video/mp4">
+        <a href="benefits.mp4">Download the screen recording</a>
+      </video>
+      <p id="about">Recorded in a browser with networking disabled. All people, payroll files and approvals are fictional. No messages were sent.</p>
+      <p id="fallbackVideo" role="status" hidden>Playback unavailable. Try the MP4 download or open the interactive demo above.</p>
+    </div>
+    <section class="follow" aria-labelledby="moment">
+      <div>
+        <h2 id="moment">The $60 payroll gap</h2>
+        <p id="description">Twenty deductions are $3 short. A corrected file keeps the same roster and needs two independent reviews.</p>
+      </div>
+      <a class="solid" id="experiment" href="index.html">Try this step ↗</a>
+    </section>
+    <section class="index" aria-label="Video chapters">
+      <h2>Jump to a chapter</h2>
+      <div>
+        <button data-chapter="payroll" data-time="0" aria-current="true"><span>0:00</span>The $60 payroll gap</button>
+        <button data-chapter="meeting" data-time="10"><span>0:10</span>The unassigned briefing</button>
+        <button data-chapter="policy" data-time="18.5"><span>0:18</span>Conflicting policies</button>
+        <button data-chapter="receipt" data-time="27"><span>0:27</span>The missing receipt</button>
+        <button data-chapter="cutover" data-time="39"><span>0:39</span>Cutover · Trace the totals</button>
+        <button data-chapter="afterword" data-time="47"><span>0:47</span>Afterword · Test the model</button>
+        <button data-chapter="briefbase" data-time="55"><span>0:55</span>Briefbase · Preview access</button>
+        <button data-chapter="compare" data-time="63"><span>1:03</span>Seven outcomes</button>
+        <button data-chapter="review" data-time="69"><span>1:09</span>Return for review</button>
+      </div>
+    </section>
+  </div>
+  <details>
+    <summary>Read the full walkthrough</summary>
+    <ol id="transcript"></ol>
+  </details>
+  <footer><span>Built by <a href="https://github.com/giletto">@giletto</a></span>
+    <a href="https://github.com/giletto/cutover/tree/main/automation">Explore the n8n workflows ↗</a>
+  </footer>
+</main>
+</body>
+</html>

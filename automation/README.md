@@ -71,7 +71,9 @@ The two payroll HTTP nodes use a five-second timeout, disable redirects and perm
 
 ## Reproduce the checks
 
-`node --test automation/cutover.test.cjs` runs fourteen dependency-free contract tests across both workflows. A small graph walker evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
+`node --test automation/cutover.test.cjs` runs fourteen dependency-free contract tests across both workflows. A small [graph walker](walk.cjs) evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
+
+`node automation/traces.cjs` checks the [interactive replay](../replay/README.md) against all seven launch routes. Each trace includes the node names, decision branches and command counts. The browser can display the trace offline. The optional native n8n checks below use a separate engine adapter.
 
 For the **optional native engine checks**, use Node 24 and run the following from the repository root in a POSIX shell. The packages are isolated from the app. The tar command selects only the original n8n nodes and shared utilities needed by this workflow. No n8n server, account, database or community nodes are required.
 

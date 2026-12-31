@@ -1,12 +1,14 @@
 # Cutover
 
-**[Run the benefits launch](https://giletto.github.io/cutover/launch/)** · [Try payroll preflight](https://giletto.github.io/cutover/) · [Import both n8n workflows](automation/README.md) · [Inspect automated runs](https://github.com/giletto/cutover/actions/workflows/ci.yml)
+**[Play the $60 payroll case](https://giletto.github.io/cutover/replay/)** · [Watch in 75 seconds](https://giletto.github.io/cutover/replay/watch.html) · [Try payroll preflight](https://giletto.github.io/cutover/) · [Import both n8n workflows](automation/README.md) · [One-page portfolio](https://giletto.github.io/cutover/docs/portfolio.pdf)
 
-What should an automation do when a receiver saves a request but its reply never arrives? Open **Launch room** and press **Run scenario**. Watch the last two steps. The workflow checks the receiver, finds the existing record and finishes with **one submission, one lookup and one stored notice**.
+Twenty deductions still use last month’s rate. Fixing the $60 gap gets payroll through review. A meeting needs an owner, two policies disagree, and the receiver loses the final reply. Is it safe to submit again?
 
-[![A launch held for twenty payroll discrepancies, a missing meeting owner and two conflicting policy amounts](docs/launch.png)](https://giletto.github.io/cutover/launch/)
+[![Workflow replay shows the twenty deductions that are $3 short and four matching records](docs/replay.png)](https://giletto.github.io/cutover/replay/)
 
-The [launch rehearsal](launch/README.md) joins the payroll rules here with [Afterword](https://github.com/giletto/afterword) and [Briefbase](https://github.com/giletto/briefbase). All records, reviewers and decisions are fictional. The browser needs no accounts, keys or setup.
+Choose **Play walkthrough** to follow one launch across Cutover, [Afterword](https://github.com/giletto/afterword) and [Briefbase](https://github.com/giletto/briefbase). The workflow checks the receiver and finds the record. It finishes with **one submission, one lookup and one stored notice**. All data and approvals are fictional. No account is required.
+
+[Compare seven outcomes](https://giletto.github.io/cutover/replay/?view=compare) · [Inspect the n8n route](https://giletto.github.io/cutover/replay/?view=trace#lost/result) · [Take the controls in Launch room](https://giletto.github.io/cutover/launch/) · [How replay works](replay/README.md)
 
 | What to try | What the automation must do |
 | --- | --- |
@@ -14,11 +16,11 @@ The [launch rehearsal](launch/README.md) joins the payroll rules here with [Afte
 | [Handbook access disappears](https://giletto.github.io/cutover/launch/#access) | Withdraw the citation and block the handoff until the source is available again. |
 | [The receiver returns a different batch](https://giletto.github.io/cutover/launch/#mismatch) | Quarantine the delivery. A second submission could make the problem worse. |
 
-The [21-node n8n workflow](automation/launch.json) returns a resumable JSON file for human review. The [13-node workflow](automation/cutover.json) routes payroll checks into a persistent SQLite outbox. [See all seven incidents and replay a receipt](launch/README.md) or [inspect the mobile view](docs/launch-mobile.png).
+The [21-node n8n workflow](automation/launch.json) returns a resumable JSON file for human review. The [13-node workflow](automation/cutover.json) routes payroll checks into a persistent SQLite outbox. [Replay a receipt](launch/README.md) · [Launch room](docs/launch.png) · [Mobile view](docs/launch-mobile.png) · [Automated runs](https://github.com/giletto/cutover/actions/workflows/ci.yml)
 
 ## Payroll preflight
 
-A new client sends a benefits roster and a payroll export. The totals differ by **$70**, but the discrepancies add up to **$226**. One deduction is missing and another appears twice. Looking at the total alone hides who needs help.
+In a separate June batch, **$148 over and $78 short** give a net difference of **$70**. The four errors add up to **$226**. [Trace the totals](https://giletto.github.io/cutover/?explore=variance) and tick **Duplicate deduction**. Removing the extra $95 flips the estimate to $25 short with $131 in unresolved differences. The original report stays intact. [View the calculation](docs/variance.png)
 
 Cutover reconciles the two files by employee ID, records the source lines and routes one report per event. Operators can correct the inputs, replay a failed handoff and check the audit history. A clean run still requires human sign-off.
 
@@ -28,7 +30,7 @@ Cutover reconciles the two files by employee ID, records the source lines and ro
 
 ## Try the failure case
 
-1. Open **Isa Santos** in [the workspace](https://giletto.github.io/cutover/). Payroll lines 5 and 25 each charge $95 against one $95 election.
+1. Open **Isa Santos** in [the workspace](https://giletto.github.io/cutover/). Payroll lines 4 and 25 each charge $95 against one $95 election.
 2. Choose **Replay event**, then **Outbox**. The original message is still the only handoff.
 3. Return to **Reconciliation**. Select **Exceptions open → Run corrected payroll**. All 24 records now match. The June correction links to the original and still needs approval.
 4. In the operations check, try the submitter, Iris Lee. The decision is blocked. Confirm with Noa Cruz and then Alex Lim. Inspect the review history or download the receipt.
@@ -103,6 +105,7 @@ The [review rules](src/review.js) check client, pay period, roster, rate version
 - [Service tests](tests/service.test.cjs) submit ten concurrent retries and exercise recovery across process restarts.
 - [Delivery tests](tests/delivery.test.cjs) exercise a real loopback receiver with a separate SQLite ledger, a connection dropped after commit, restart recovery and competing requests.
 - [Launch tests](tests/launch.test.cjs) replay every checkpoint across 48 combinations of owners, amounts and incidents. The tests also reject changed totals and invalid handoffs.
+- [Replay tests](tests/replay.test.cjs) compare the walkthrough to all seven HTTP routes. [Variance tests](tests/variance.test.cjs) check all 16 combinations of June corrections.
 - [Workflow tests](automation/cutover.test.cjs) cover both routes and invalid receipts. The optional native n8n test drops an HTTP acknowledgement after commit. The retry returns the original handoff. See [reproduction details](automation/README.md#reproduce-the-checks).
 
 ### Browser verification

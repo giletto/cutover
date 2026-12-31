@@ -347,6 +347,7 @@
       $('evidenceTitle').scrollIntoView({ block: 'nearest' });
   }
   function paint() {
+    $('replayLink').href = '../replay/index.html' + (offline ? '?offline' : '') + '#' + state.scenario;
     const view = inspect(state);
     const action = next(state, view);
     const last = state.log.at(-1);
@@ -502,5 +503,13 @@
   const load = () =>
     initialize(Object.hasOwn(cases, location.hash.slice(1)) ? location.hash.slice(1) : 'lost');
   window.addEventListener('hashchange', load);
-  load();
+  // Consume the review link once. Only a built-in case ID can select a run.
+  // Reload and Restart both return to the original exercise.
+  const review = new URLSearchParams(location.search).get('review');
+  if (['revision', 'revoked', 'access'].includes(review) && location.hash === '#' + review) {
+    const url = new URL(location.href);
+    url.searchParams.delete('review');
+    window.history.replaceState(null, '', url);
+    showRun(LaunchRoom.fromFile(LaunchRoom.handoff(LaunchRoom.unattended(review))));
+  } else load();
 })();

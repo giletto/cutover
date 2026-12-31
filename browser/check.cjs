@@ -44,9 +44,22 @@ async function test() {
         page.on('console', (m) => {
           if (m.type() === 'error') errors.push(m.text());
         });
-        page.on('requestfailed', (r) => errors.push('Failed request: ' + r.url()));
+        // Chrome cancels successful byte ranges after reading metadata or seeking.
+        // Only tolerate that specific case. The video test also checks actual playback.
+        const servedRanges = new WeakSet();
+        const video = new URL('replay/benefits.mp4', url).href;
+        page.on('requestfailed', (r) => {
+          const detail = r.failure()?.errorText;
+          if (servedRanges.has(r) && detail === 'net::ERR_ABORTED') return;
+          errors.push('Failed request: ' + r.url() + ' ' + detail);
+        });
         page.on('websocket', (ws) => resources.push(ws.url()));
         page.on('response', (r) => {
+          const request = r.request();
+          if (r.url() === video && [200, 206].includes(r.status()) &&
+              request.resourceType() === 'media' && request.headers().range?.startsWith('bytes=')) {
+            servedRanges.add(request);
+          }
           if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
         });
         page.on('request', (r) => {

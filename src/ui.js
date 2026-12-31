@@ -188,7 +188,13 @@
       <div class="meter" aria-hidden="true">${'<i></i>'.repeat(marks)}${'<i class="flag"></i>'.repeat(cells - marks)}</div></div>
       <div><small>Needs review</small><strong>${s.issues}</strong><span class="pill ${settled ? 'green' : ''}">${reviewLabel}</span></div>
       <div><small>Net variance</small><strong>${difference(s.varianceCents)}</strong><small>Payroll − expected</small></div>
-      <div><small>Gross variance</small><strong>${amount(grossCents)}</strong><small>Absolute differences</small></div>`;
+      <div><small>Gross variance</small><strong>${amount(grossCents)}</strong>${
+        s.issues && grossCents !== null
+          ? '<button id="explainVariance" class="link">Explain totals ' + icon('arrow') + '</button>'
+          : '<small>Absolute differences</small>'
+      }</div>`;
+    if ($('explainVariance')) $('explainVariance').onclick = () =>
+      showVariance(report(active.result), context ? approval : null);
     $('handoff').innerHTML =
       `<div class="label">${icon('outbox')} Local outbox <span>${status === 'superseded' ? 'History' : 'Queued'}</span></div>
       <h2>${icon('hash')}${channel}</h2><p>${status === 'approved'
@@ -543,6 +549,10 @@
     window.scrollTo(0, 0);
   };
   const params = new URLSearchParams(location.search);
-  if (location.protocol === 'file:' && params.has('offline')) $('launchRoom').href = 'launch/index.html?offline#lost';
+  if (location.protocol === 'file:' && params.has('offline')) {
+    $('launchRoom').href = 'launch/index.html?offline#lost';
+    document.querySelector('.storyLink').href = 'replay/index.html?offline';
+  }
   run(params.get('case') === 'launch' ? examples.renewal : examples.review, true);
+  if (params.get('explore') === 'variance' && !$('workspace').hidden) $('explainVariance')?.click();
 })();

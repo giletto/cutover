@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Watch three operations tools resolve a $60 payroll discrepancy. Replay seven n8n branches, inspect the evidence and take over the review.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta property="og:title" content="The $60 payroll gap · Workflow replay">
+  <meta property="og:description" content="Follow the fix from source rows to a verified receipt, then change what goes wrong. A fictional operations exercise by giletto.">
+  <meta property="og:image" content="https://giletto.github.io/cutover/docs/replay.png">
+  <title>Workflow replay · The $60 payroll gap</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="replay.css">
+  <script defer src="../src/engine.js"></script>
+  <script defer src="../src/demo.js"></script>
+  <script defer src="../src/launch.js"></script>
+  <script defer src="../src/review.js"></script>
+  <script defer src="../src/delivery.js"></script>
+  <script defer src="../launch/partners.js"></script>
+  <script defer src="../launch/fixtures.js"></script>
+  <script defer src="../launch/engine.js"></script>
+  <script defer src="routes.js"></script>
+  <script defer src="story.js"></script>
+  <script defer src="panels.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body>
+<header>
+  <div class="bound mast">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" fill="#2442D5" rx="10"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="3.1"><path d="m9 11 7 7-7 7m9-14 7 7-7 7"/></g></svg>
+      Workflow replay
+    </div>
+    <a href="https://github.com/giletto" class="author">@giletto</a>
+    <nav aria-label="Portfolio">
+      <a id="recording" href="watch.html">Video</a>
+      <button id="projectsLink">Projects</button>
+      <button id="compare">Compare cases</button>
+      <a class="source" href="https://github.com/giletto/cutover/tree/main/replay">GitHub <span data-icon="external"></span></a>
+    </nav>
+  </div>
+</header>
+<main class="bound">
+  <h1 class="sr">Northline benefits rollout, an interactive workflow replay</h1>
+  <section id="player" aria-label="Guided walkthrough">
+    <div class="setup">
+      <div class="case"><b>Northline Studio</b><span class="slash">/</span>Benefits rollout</div>
+      <label class="pick"><span data-icon="fork"></span><span class="sr">Incident</span>
+        <select id="scenario" aria-label="Choose an incident"></select><span data-icon="down"></span>
+      </label>
+    </div>
+    <div class="scene">
+      <div class="caption">
+        <div class="section-id"><span class="live-dot"></span><span id="kicker"></span></div>
+        <h2 id="headline"></h2>
+        <p id="note"></p>
+        <div class="buttons">
+          <button class="solid" id="play">Play walkthrough</button>
+          <a id="open" target="_blank" rel="noopener"></a>
+        </div>
+      </div>
+      <div class="screen" id="screen" role="group" aria-label="Workflow evidence"></div>
+    </div>
+    <div id="controls">
+      <div class="meter">
+        <button id="back" class="arrow" aria-label="Previous scene" title="Previous scene"><span data-icon="left"></span></button>
+        <button id="next" class="arrow" aria-label="Next scene" title="Next scene"><span data-icon="right"></span></button>
+        <div class="segments" id="segments" role="group" aria-label="Replay scenes"></div>
+        <span class="counter" id="count"></span>
+        <button id="copy" title="Copy link to this scene" aria-label="Copy link to this scene"><span data-icon="link"></span></button>
+      </div>
+      <div class="chapters" role="group" aria-label="Jump to a chapter">
+        <button><span data-icon="layers"></span><span>Cutover<small>Payroll checks</small></span></button>
+        <button><span data-icon="wave"></span><span>Afterword<small>Meeting follow-ups</small></span></button>
+        <button><span data-icon="book"></span><span>Briefbase<small>Policy evidence</small></span></button>
+        <button><span data-icon="fork"></span><span>Handoff<small>Version checks</small></span></button>
+        <button><span data-icon="receipt"></span><span>Outcome<small id="outcomeText">Receipt or review</small></span></button>
+      </div>
+      <div class="utilities">
+        <span>Fictional data and reviewers. No payroll changes or messages.</span>
+        <div>
+          <button id="trace"><span data-icon="fork"></span>n8n trace</button>
+          <button id="save"><span data-icon="save"></span><span id="saveText">Save checkpoint</span></button>
+          <a id="room" href="../launch/index.html" target="_blank" rel="noopener">Launch room <span data-icon="external"></span></a>
+        </div>
+      </div>
+      <div id="linkNotice" role="status" hidden></div>
+      <input id="fallback" aria-label="Select and copy this scene link" readonly hidden>
+    </div>
+  </section>
+  <section id="projects" aria-labelledby="directoryTitle">
+    <div class="section-id">Explore the work</div>
+    <h2 id="directoryTitle" tabindex="-1">Three projects, one launch.</h2>
+    <p>Open a separate experiment in each project. Every exercise runs in your browser with fictional records.</p>
+    <article>
+      <div class="product"><span data-icon="layers"></span><h3>Cutover<small>Payroll automation</small></h3></div>
+      <p>Four errors total $226, yet the net gap is only $70. Correct one row at a time to see how the others offset it.</p>
+      <div><a data-app="cutover" data-mode="variance">Trace the $226 <span data-icon="external"></span></a>
+      <a href="https://github.com/giletto/cutover">Source code ↗</a></div>
+    </article>
+    <article>
+      <div class="product"><span data-icon="wave"></span><h3>Afterword<small>Meeting intelligence</small></h3></div>
+      <p>Adjust the local model’s threshold across 32 labeled sentences. Read what it missed and what it flagged by mistake.</p>
+      <div><a data-app="afterword" data-mode="model">Test the classifier <span data-icon="external"></span></a>
+      <a href="https://github.com/giletto/afterword">Source code ↗</a></div>
+    </article>
+    <article>
+      <div class="product"><span data-icon="book"></span><h3>Briefbase<small>Policy retrieval</small></h3></div>
+      <p>Preview a source restriction across the support queue. See which replies would disappear before applying the change.</p>
+      <div><a data-app="briefbase" data-mode="impact">Preview access <span data-icon="external"></span></a>
+      <a href="https://github.com/giletto/briefbase">Source code ↗</a></div>
+    </article>
+  </section>
+  <footer>
+    <span>Built by <a href="https://github.com/giletto">@giletto</a></span>
+    <a href="../docs/portfolio.pdf">One-page portfolio · PDF ↗</a>
+    <a href="https://github.com/giletto/cutover/tree/main/automation">Import the n8n workflows ↗</a>
+  </footer>
+</main>
+<div role="status" id="announcement" class="sr"></div>
+<dialog id="routeDialog" aria-labelledby="traceTitle">
+  <div class="dialogTop"><h2 id="traceTitle">n8n route</h2><button aria-label="Close trace" class="close">×</button></div>
+  <p id="traceSummary"></p>
+  <ol id="visited"></ol>
+  <p class="fine">These nodes come from the exported workflow’s contract test against a local HTTP service. The browser replays that route. It does not run an n8n server.</p>
+  <a href="https://github.com/giletto/cutover/blob/main/automation/launch.json" target="_blank" rel="noopener">Inspect the 21-node workflow ↗</a>
+</dialog>
+<dialog id="matrix" aria-labelledby="matrixTitle">
+  <div class="dialogTop"><h2 id="matrixTitle">Seven ways to finish</h2><button aria-label="Close comparison" class="close">×</button></div>
+  <p>Select an incident to jump to its outcome. Counts stop where the unattended workflow stops.</p>
+  <div id="comparison"></div>
+  <p class="fine">A record can exist even when the receipt is wrong. Review cases can continue in Launch room. A mismatched batch must be investigated separately.</p>
+</dialog>
+<noscript>Enable JavaScript to replay these fictional workflows.</noscript>
+</body>
+</html>

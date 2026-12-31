@@ -1,1 +1,4 @@
 launch/partners.js linguist-generated=true
+replay/routes.js linguist-generated=true
+*.pdf binary
+*.mp4 binary
