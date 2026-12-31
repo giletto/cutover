@@ -34,6 +34,11 @@ jobs:
         run: |
           npm ci --prefix browser --ignore-scripts --no-audit --no-fund
           npm --prefix browser run check
+      - name: Rebuild the seven launch receipts and run the separate loopback receiver
+        if: matrix.node == 22
+        run: |
+          node launch/replay.cjs --matrix >> "$GITHUB_STEP_SUMMARY"
+          node delivery.cjs --demo lost
       - name: Process the batch twice and verify a single handoff
         if: matrix.node == 22 && github.event_name != 'pull_request'
         shell: bash

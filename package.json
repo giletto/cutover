@@ -7,6 +7,10 @@
   "scripts": {
     "test": "node --test tests/*.test.cjs automation/*.test.cjs",
     "demo": "node cli.cjs demo",
+    "recovery": "node delivery.cjs --demo lost",
+    "launch": "node launch/replay.cjs",
+    "matrix": "node launch/replay.cjs --matrix",
+    "verify": "node launch/replay.cjs --verify",
     "start": "node cli.cjs serve"
   }
 }

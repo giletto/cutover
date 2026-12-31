@@ -1,6 +1,22 @@
 # Cutover
 
-**[Try payroll preflight](https://giletto.github.io/cutover/)** · [Import the n8n workflow](automation/cutover.json) · [Run it locally](automation/README.md) · [Inspect an automated run](https://github.com/giletto/cutover/actions/workflows/ci.yml)
+**[Run the benefits launch](https://giletto.github.io/cutover/launch/)** · [Try payroll preflight](https://giletto.github.io/cutover/) · [Import both n8n workflows](automation/README.md) · [Inspect automated runs](https://github.com/giletto/cutover/actions/workflows/ci.yml)
+
+What should an automation do when a receiver saves a request but its reply never arrives? Open **Launch room** and press **Run scenario**. Watch the last two steps. The workflow checks the receiver, finds the existing record and finishes with **one submission, one lookup and one stored notice**.
+
+[![A launch held for twenty payroll discrepancies, a missing meeting owner and two conflicting policy amounts](docs/launch.png)](https://giletto.github.io/cutover/launch/)
+
+The [launch rehearsal](launch/README.md) joins the payroll rules here with [Afterword](https://github.com/giletto/afterword) and [Briefbase](https://github.com/giletto/briefbase). All records, reviewers and decisions are fictional. The browser needs no accounts, keys or setup.
+
+| What to try | What the automation must do |
+| --- | --- |
+| [A meeting changes after review](https://giletto.github.io/cutover/launch/#revision) | Retire the packet, pause reminders and require confirmation before dropping a commitment. |
+| [Handbook access disappears](https://giletto.github.io/cutover/launch/#access) | Withdraw the citation and block the handoff until the source is available again. |
+| [The receiver returns a different batch](https://giletto.github.io/cutover/launch/#mismatch) | Quarantine the delivery. A second submission could make the problem worse. |
+
+The [21-node n8n workflow](automation/launch.json) returns a resumable JSON file for human review. The [13-node workflow](automation/cutover.json) routes payroll checks into a persistent SQLite outbox. [See all seven incidents and replay a receipt](launch/README.md) or [inspect the mobile view](docs/launch-mobile.png).
+
+## Payroll preflight
 
 A new client sends a benefits roster and a payroll export. The totals differ by **$70**, but the discrepancies add up to **$226**. One deduction is missing and another appears twice. Looking at the total alone hides who needs help.
 
@@ -16,7 +32,8 @@ Cutover reconciles the two files by employee ID, records the source lines and ro
 2. Choose **Replay event**, then **Outbox**. The original message is still the only handoff.
 3. Return to **Reconciliation**. Select **Exceptions open → Run corrected payroll**. All 24 records now match. The June correction links to the original and still needs approval.
 4. In the operations check, try the submitter, Iris Lee. The decision is blocked. Confirm with Noa Cruz and then Alex Lim. Inspect the review history or download the receipt.
-5. Choose **July rate change** to see the same corrected payroll checked against a new rate card. Twenty deductions are now short by $3 each. **Conflicting elections** shows why an ambiguous roster blocks both totals.
+5. Once signed off, try the **Delivery rehearsal**. Submit the notice with a lost reply and choose **Look up receipt**. [See the recovery screen](docs/delivery.png).
+6. Choose **July rate change** to see the same corrected payroll checked against a new rate card. Twenty deductions are now short by $3 each. **Conflicting elections** shows why an ambiguous roster blocks both totals.
 
 The browser uses the same comparison rules as the server and an in-memory queue. Reload to reset. The 13-node n8n workflow runs locally against the HTTP service.
 
@@ -50,6 +67,8 @@ Use Node.js 22.13+ with built-in SQLite. Some versions print an experimental SQL
 ```sh
 npm test
 npm run demo
+npm run matrix
+npm run recovery
 node cli.cjs inbox examples
 node cli.cjs inbox examples
 node cli.cjs audit
@@ -82,11 +101,13 @@ The [review rules](src/review.js) check client, pay period, roster, rate version
 
 - [Rule tests](tests/core.test.cjs) cover offsetting errors, conflicting elections, waivers, CSV quoting, row order and malformed amounts.
 - [Service tests](tests/service.test.cjs) submit ten concurrent retries and exercise recovery across process restarts.
+- [Delivery tests](tests/delivery.test.cjs) exercise a real loopback receiver with a separate SQLite ledger, a connection dropped after commit, restart recovery and competing requests.
+- [Launch tests](tests/launch.test.cjs) replay every checkpoint across 48 combinations of owners, amounts and incidents. The tests also reject changed totals and invalid handoffs.
 - [Workflow tests](automation/cutover.test.cjs) cover both routes and invalid receipts. The optional native n8n test drops an HTTP acknowledgement after commit. The retry returns the original handoff. See [reproduction details](automation/README.md#reproduce-the-checks).
 
 ### Browser verification
 
-The [browser scenarios](browser/scenarios.cjs) use Playwright Core with installed Chrome and axe-core. They cover corrections, return for review, approval, replay, malformed inputs, exports, accessibility rules and responsive layouts.
+The [browser scenarios](browser/scenarios.cjs) use Playwright Core with installed Chrome and axe-core. They cover corrections, return for review, approval, replay, malformed inputs, exports, accessibility rules and responsive layouts. The [launch walkthrough](browser/launch.cjs) also tests pause, restart, incident selection, alternate decisions and a paused n8n review restored from a file.
 
 CI runs the offline workflow. The live check targets the public Pages URL. Run either check locally after installing the test packages.
 

@@ -1,6 +1,23 @@
 # Reconcile a launch in n8n
 
-[Open the 13-node workflow](cutover.json) · [See the CSV inputs](../examples/review.json) · [Read the tests](cutover.test.cjs)
+[13-node payroll workflow](cutover.json) · [21-node launch workflow](launch.json) · [Live rehearsal](https://giletto.github.io/cutover/launch/) · [Read the tests](cutover.test.cjs)
+
+## Rehearse three approvals and return an incident to a reviewer
+
+Start `npm start` from Cutover and import [launch.json](launch.json) into a trusted local n8n instance in the same network namespace. Keep the workflow unpublished. **Run example** simulates a lost reply. The final node should report one submission, one lookup, one stored record and `ACK-1`.
+
+For the human handoff, put **Receive rehearsal** into test mode and use the test URL shown in your local editor. With the default local port, the request looks like this.
+
+```sh
+curl --fail-with-body -H 'Content-Type: application/json' \
+  --data '{"scenario":"revision"}' http://127.0.0.1:5678/webhook-test/northline-rehearsal
+```
+
+The **Return for review** node stops after the meeting changes. Expect two checks, one retired packet and zero submissions. Save that node's **single output object** as JSON. In [Launch room](https://giletto.github.io/cutover/launch/), choose **Verify file → Load this run**. Review the withdrawal, scan the deadlines, stage a new packet and submit the notice. The action belongs to the fictional rehearsal and cannot change an operator approval. You can [use the same sample without n8n](../launch/return-for-review.json).
+
+The trigger accepts only a scenario name. `access` and `revoked` also return for review. `mismatch` holds the notice for reconciliation. `outage` exercises one retry after an explicit negative lookup. `lost` and `clean` verify a single stored record. See [HTTP steps and evidence](../launch/README.md#http-handoff).
+
+## Route payroll into the operator outbox
 
 A client submits two exports. The workflow checks every election against payroll, holds discrepancies for the operations team, and prepares clean batches for human sign-off. The only delivery target is Cutover's local SQLite outbox. Nothing changes payroll or sends a notification.
 
@@ -20,7 +37,7 @@ flowchart LR
   C -->|No| S[Stop for replay]
 ```
 
-## Try both routes
+### Try both payroll routes
 
 1. Run `npm start` in the Cutover repository. The API listens on `127.0.0.1:4317`.
 2. Use a trusted local n8n instance on the same host and network namespace. Import [cutover.json](cutover.json) from the workflow menu and leave the workflow unpublished. [n8n import guide](https://docs.n8n.io/workflows/export-import/)
@@ -50,13 +67,13 @@ In a fresh database, send the [scoped June event](../examples/signoff/review.jso
 | Run exists but the outbox is empty | Resubmit the unchanged input. Both POSTs run again, so a previous interruption can be repaired. |
 | Missing or mismatched receipt | Inspect the audit and replay the unchanged event. The workflow checks the run, channel, message and replay flag. |
 
-Both HTTP nodes use a five-second timeout, disable redirects and permit one retry on node failure. JSON HTTP errors go through explicit checks. SQLite enforces one handoff per run. A single stored handoff says nothing about delivery guarantees for an external provider.
+The two payroll HTTP nodes use a five-second timeout, disable redirects and permit one retry on node failure. JSON HTTP errors go through explicit checks. SQLite enforces one handoff per run. A single stored handoff says nothing about delivery guarantees for an external provider.
 
 ## Reproduce the checks
 
-`node --test automation/cutover.test.cjs` runs nine dependency-free contract tests. A small graph walker evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
+`node --test automation/cutover.test.cjs` runs fourteen dependency-free contract tests across both workflows. A small graph walker evaluates the checked-in expressions and calls the real loopback API on a temporary port with in-memory SQLite. Treat the workflow JSON as trusted source code.
 
-For the **optional native engine checks**, run the following from the repository root in a POSIX shell. The packages are isolated from the app. The tar command selects only the original n8n nodes and shared utilities needed by this workflow. No n8n server, account, database or community nodes are required.
+For the **optional native engine checks**, use Node 24 and run the following from the repository root in a POSIX shell. The packages are isolated from the app. The tar command selects only the original n8n nodes and shared utilities needed by this workflow. No n8n server, account, database or community nodes are required.
 
 ```sh
 (
@@ -82,6 +99,6 @@ For the **optional native engine checks**, run the following from the repository
 )
 ```
 
-The [engine adapter](engine.cjs) ran the same nine checks plus two fault tests on Node 22.23.1 with n8n-core 2.50.20, n8n-workflow 2.50.16 and n8n-nodes-base 2.50.19. All eleven passed. A simulated off-host request received 403 from the Webhook node. A deliberately dropped HTTP acknowledgement caused a retry after commit, leaving one outbox entry. Stop-node and socket errors are expected during these cases.
+The [engine adapter](engine.cjs) ran the same fourteen checks plus two fault tests on Node 24.24.0 with n8n-core 2.50.20, n8n-workflow 2.50.16 and n8n-nodes-base 2.50.19. All sixteen passed. The adapter uses the legacy expression evaluator and only the built-in node types used in the two exports. A simulated off-host request received 403 from the Webhook node. A deliberately dropped HTTP acknowledgement caused a retry after commit, leaving one outbox entry. Stop-node and socket errors are expected during these cases.
 
 Webhook requests use a simulated request context. The actual engine executes the graph and HTTP requests against Cutover. The n8n editor, public webhook registration, hosted runners and external delivery were outside these checks.

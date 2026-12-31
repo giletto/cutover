@@ -10,6 +10,7 @@ function createServer(store, client = 'northline') {
     ['/api/runs', store.run],
     ['/api/outbox', store.outbox],
     ['/api/dispatch', store.dispatch],
+    ...require('../launch/bridge.cjs').routes,
   ]);
   return http.createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     function respond(status, payload) {

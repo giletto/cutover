@@ -36,11 +36,13 @@
     el.innerHTML = icon(el.dataset.icon);
   });
   const runs = new Map();
+  const receipts = new Map();
   const { operators, labels, submit, decide } = LaunchReview;
-  const examples = launchCases;
+  const examples = { ...launchCases, july: LaunchFixtures.correction };
   const currentStatus = (run) => run.history.at(-1)?.status;
   function loadExample(key) {
     try {
+      if (key === 'ready' && !runs.has(examples.review.eventId)) run(examples.review, true);
       run(examples[key]);
     } catch (error) {
       $('feedback').textContent = error.message;
@@ -136,7 +138,7 @@
         '</p>' +
         [...runs.values()]
           .reverse()
-          .map(({ result, message, replays, history }) => {
+          .map(({ result, message, replays, history, delivery }) => {
             const s = result.summary;
             return `<button class="entry panel" data-run="${s.eventId}"><b>${s.eventId}</b><span>${
               section === 'history'
@@ -147,6 +149,8 @@
                   replays +
                   ' replays' +
                   (history.length ? ' · ' + labels[history.at(-1).status] : '')
+                : delivery ? 'Signed batch · ' + Delivery.labels[delivery.state] + ' · ' +
+                  delivery.writes + ' submissions · ' + delivery.checks + ' lookups'
                 : '#' + message.channel + ' · ' + message.message
             }</span>${icon('right')}</button>`;
           })
@@ -187,9 +191,12 @@
       <div><small>Gross variance</small><strong>${amount(grossCents)}</strong><small>Absolute differences</small></div>`;
     $('handoff').innerHTML =
       `<div class="label">${icon('outbox')} Local outbox <span>${status === 'superseded' ? 'History' : 'Queued'}</span></div>
-      <h2>${icon('hash')}${channel}</h2><p>${message}</p>
+      <h2>${icon('hash')}${channel}</h2><p>${status === 'approved'
+        ? 'Signed off · ' + (active.delivery ? Delivery.labels[active.delivery.state] : 'Ready for a simulated handoff.') : message}</p>
+      ${status === 'approved' ? '<button id="openDelivery">Check delivery ' + icon('right') + '</button>' : ''}
       <small class="receipt">${active.replays ? active.replays + ' replays · 1 handoff' : ''}</small>
       <button id="replay">${icon('replay')}Replay event</button>`;
+    if ($('openDelivery')) $('openDelivery').onclick = approval;
     $('replay').onclick = () => {
       run(active.input);
       $('replay').focus({ preventScroll: true });
@@ -344,9 +351,9 @@
         <div id="error" role="alert"></div><button class="primary">Record decision</button></form>`
           : ''
       }
-      ${canCorrect ? `<button class="primary" id="correction">${s.eventId === examples.review.eventId ? 'Run corrected payroll' : 'Submit a correction'}</button>` : ''}
+      ${canCorrect ? `<button class="primary" id="correction">${s.eventId === examples.review.eventId ? 'Run corrected payroll' : s.eventId === examples.renewal.eventId ? 'Run July correction' : 'Submit a correction'}</button>` : ''}
       ${last.replacement ? `<button id="replacement">View ${last.replacement}</button>` : ''}
-      ${status === 'approved' ? '<button id="receipt">Download review record</button>' : ''}`,
+      ${status === 'approved' ? '<section id="delivery" aria-label="Delivery rehearsal"></section><button id="receipt">Download review record</button>' : ''}`,
     );
     const visit = (id) => {
       $('modal').close();
@@ -361,9 +368,15 @@
         if (s.eventId === examples.review.eventId) {
           loadExample('ready');
           approval();
+        } else if (s.eventId === examples.renewal.eventId) {
+          loadExample('july');
+          approval();
         } else edit(true);
       };
-    if ($('receipt')) $('receipt').onclick = download;
+    if ($('receipt')) {
+      $('receipt').onclick = download;
+      deliveryView();
+    }
     if (!ready) return;
     $('decisionType').onchange = () => {
       $('returnLabel').hidden = $('decisionType').value !== 'return';
@@ -393,6 +406,32 @@
       } catch (err) {
         $('error').textContent = err.message;
       }
+    };
+  }
+  function deliveryView() {
+    const host = $('delivery');
+    const ticket = Delivery.notice(report(active.result), active.history);
+    const job = active.delivery || Delivery.start(ticket);
+    const initial = !job.log.length;
+    const action = job.state === 'checking' ? 'Look up receipt' : initial ? 'Submit notice' : 'Retry notice';
+    host.innerHTML = `<h3>Delivery rehearsal</h3>
+      <p>Send a local close notice with the batch reference and headcount. This receiver cannot write to payroll.</p>
+      <div class="delivery-result" role="status">
+        <b>${Delivery.labels[job.state]}${job.receipt ? ' · '+job.receipt : ''}</b>
+        <p>${job.writes} submitted · ${job.checks} checked · ${Number(receipts.has(ticket.reference))} stored</p>
+      </div>
+      ${initial ? `<label>Simulate the first response<select id="fault">
+        <option value="lost">Accepted, then reply lost</option>
+        <option value="unavailable">Unavailable before saving</option>
+        <option value="mismatch">Receipt for the wrong batch</option>
+        <option value="none">Normal reply</option></select></label>`
+      : '<ol class="audit">' + job.log.map(code => '<li>' + Delivery.notes[code] + '</li>').join('') + '</ol>'}
+      ${['ready','checking'].includes(job.state) ? '<button id="deliveryStep" class="primary">' + action + '</button>' : ''}`;
+    if ($('deliveryStep')) $('deliveryStep').onclick = () => {
+      active.delivery = Delivery.simulate(job, receipts, $('fault')?.value ?? 'none');
+      deliveryView();
+      render();
+      ($('deliveryStep') || $('receipt')).focus();
     };
   }
   function edit(correction = false) {
@@ -487,7 +526,7 @@
   $('download').onclick = download;
   function download() {
     const blob = new Blob(
-      [JSON.stringify({ ...report(active.result), history: active.history }, null, 2)],
+      [JSON.stringify({ ...report(active.result), history: active.history, delivery: active.delivery }, null, 2)],
       {
         type: 'application/json',
       },
@@ -503,5 +542,7 @@
     render();
     window.scrollTo(0, 0);
   };
-  run(examples.review, true);
+  const params = new URLSearchParams(location.search);
+  if (location.protocol === 'file:' && params.has('offline')) $('launchRoom').href = 'launch/index.html?offline#lost';
+  run(params.get('case') === 'launch' ? examples.renewal : examples.review, true);
 })();

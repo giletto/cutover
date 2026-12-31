@@ -1,0 +1,1013 @@
+{
+  "name": "Northline | Rehearse a launch and verify the handoff",
+  "nodes": [
+    {
+      "id": "91a2a762-6147-48a4-9ee7-46ffb9d07b46",
+      "name": "Run example",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "9b3a0979-0b74-491f-a245-d01ef2d8ff07",
+      "name": "Lose the reply",
+      "position": [
+        230,
+        0
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"body\": {\n    \"scenario\": \"lost\"\n  }\n}",
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "23d318d2-5170-4a39-9d09-62fb0203853e",
+      "name": "Receive rehearsal",
+      "position": [
+        230,
+        220
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "northline-rehearsal",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "1e0076dc-ffc5-49e6-a25a-00d21f53c30b",
+      "notes": "Accept only fictional case IDs, never employee data."
+    },
+    {
+      "id": "815c66db-6e8b-4139-b741-c19d37ba4cd0",
+      "name": "Reconcile payroll",
+      "position": [
+        462,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/payroll",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ ($json.headers === undefined || ($json.headers.origin === undefined && ($json.headers['content-type'] || '').split(';')[0].trim().toLowerCase() === 'application/json')) && $json.body !== null && typeof $json.body === 'object' && !Array.isArray($json.body) ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Check the corrected July export and replay independent sign-off for this fictional case."
+    },
+    {
+      "id": "40a0ea94-4ee6-4f21-b6ad-2ca1ea57b7a8",
+      "name": "Review meeting",
+      "position": [
+        694,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/meeting",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Mask identifiers, resolve the unassigned action and stage only due reminders."
+    },
+    {
+      "id": "4fc7f37d-a82f-4c72-941b-cd6be36a58e5",
+      "name": "Verify policy",
+      "position": [
+        926,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/policy",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Resolve the conflicting amounts and require an independent policy reviewer."
+    },
+    {
+      "id": "ae967b5e-0d10-4b94-a33e-243bf06b0fa7",
+      "name": "Recheck packet",
+      "position": [
+        1158,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/stage",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Recompute every decision. A late change retires the packet and requires fresh review."
+    },
+    {
+      "id": "ba4ffee3-2b93-45a0-b577-d4dfb9ca218f",
+      "name": "Valid checkpoint?",
+      "position": [
+        1390,
+        100
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c788a53-7478-42f6-a0eb-904239e23096",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.schema === 'northline-launch/v1' && (($json.body.status === 'hold' && $json.body.passed === 2 && $json.body.packet === null && $json.body.retired === 1) || ($json.body.status === 'staged' && $json.body.passed === 3 && $json.body.packet?.payroll === 'nl-july-v2')) && $json.body.delivery?.submissions === 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Invalid or unexpected replies must stop here."
+    },
+    {
+      "id": "8bc65bfa-6db5-4478-b790-0dfdbf81391d",
+      "name": "Do not queue",
+      "position": [
+        1620,
+        400
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "Invalid scenario or verification failure. Check the local rehearsal service."
+      }
+    },
+    {
+      "id": "120a780f-072d-4ba6-847b-fb697cb3cea7",
+      "name": "All checks current?",
+      "position": [
+        1620,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "98b56f06-5247-491b-83a6-503e61b805a2",
+              "leftValue": "={{ $json.body.status === 'staged' && $json.body.passed === 3 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Never silently approve a late revision."
+    },
+    {
+      "id": "ad2b9089-8af0-4158-a93d-716c8fde0347",
+      "name": "Return for review",
+      "position": [
+        1850,
+        220
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "69022d31-1d85-4815-bfa3-e95c198adaa1",
+              "name": "route",
+              "type": "string",
+              "value": "={{ 'review' }}"
+            },
+            {
+              "id": "af934c14-f2b0-4a28-aed0-cf854a7faa18",
+              "name": "scenario",
+              "type": "string",
+              "value": "={{ $json.body.scenario }}"
+            },
+            {
+              "id": "c3e0e1d9-90a1-4276-b058-c9a2b3d87b44",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.body.status }}"
+            },
+            {
+              "id": "8e0a7731-ce0c-40b0-92e2-cb2a9fbb66a6",
+              "name": "checks",
+              "type": "number",
+              "value": "={{ $json.body.passed }}"
+            },
+            {
+              "id": "3c8f0bf8-ac88-4ee2-a609-fd683a97b4a6",
+              "name": "packetRetired",
+              "type": "number",
+              "value": "={{ $json.body.retired }}"
+            },
+            {
+              "id": "2717935e-d10f-425e-9512-9b61c228a4b5",
+              "name": "submissions",
+              "type": "number",
+              "value": "={{ $json.body.delivery.submissions }}"
+            },
+            {
+              "id": "d525eff2-6e1c-49d9-9a63-568c5deb5558",
+              "name": "lookups",
+              "type": "number",
+              "value": "={{ $json.body.delivery.lookups }}"
+            },
+            {
+              "id": "b3330f5d-5b9f-4cf0-8e6c-0c68c27f81d5",
+              "name": "stored",
+              "type": "number",
+              "value": "={{ $json.body.delivery.records }}"
+            },
+            {
+              "id": "31d691c7-dff3-4d2e-ab9a-f6ac517ad34c",
+              "name": "receipt",
+              "type": "string",
+              "value": "={{ $json.body.delivery.receipt ?? 'none' }}"
+            },
+            {
+              "id": "8c817388-6a23-424a-8e64-0c99346ce955",
+              "name": "checkpoint",
+              "type": "object",
+              "value": "={{ $json.body }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      },
+      "notes": "Save this output object as JSON. In Launch room, choose Verify file and then Load this run to continue the review. Fictional data only."
+    },
+    {
+      "id": "78662530-0b37-423d-87a6-dcec343fe684",
+      "name": "Submit notice",
+      "position": [
+        1850,
+        -100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/submit",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "One simulated request. The application keeps this fixture separate from operator records."
+    },
+    {
+      "id": "fc8e00be-873d-479b-ab59-76ea17d1460c",
+      "name": "Receipt uncertain?",
+      "position": [
+        2080,
+        -100
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8191fb5e-40a1-4f20-826d-f18fc0c3bfdc",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.schema === 'northline-launch/v1' && $json.body.status === 'checking' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "A lost response requires a lookup before any retry."
+    },
+    {
+      "id": "b1034bad-ffd1-469e-a229-c595a047ee79",
+      "name": "Find receipt",
+      "position": [
+        2310,
+        -330
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/lookup",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "Use the client and period to locate an existing notice."
+    },
+    {
+      "id": "19fd563e-2059-4881-93ac-75d2345bdd63",
+      "name": "Confirmed missing?",
+      "position": [
+        2540,
+        -330
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c69ca237-ce46-49ce-b03f-c913ed6444c2",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.schema === 'northline-launch/v1' && $json.body.status === 'staged' && $json.body.delivery?.state === 'ready' && $json.body.delivery.lookups === 1 && $json.body.delivery.records === 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Never retry on a timeout or mismatched receipt."
+    },
+    {
+      "id": "ae5c59fa-007e-4956-879b-7db78c96c708",
+      "name": "Retry once",
+      "position": [
+        2770,
+        -520
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4317/api/rehearsal/retry",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.statusCode === 200 ? $json.body : {} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "notes": "The endpoint also revalidates the explicit negative lookup."
+    },
+    {
+      "id": "cd3fe070-5b72-41d3-9e0b-e631ef1b2127",
+      "name": "Verified receipt?",
+      "position": [
+        3000,
+        -100
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0564dc8-a1b2-46fd-9150-aceec8d5aaf7",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.schema === 'northline-launch/v1' && $json.body.status === 'verified' && $json.body.passed === 3 && $json.body.delivery?.state === 'confirmed' && $json.body.delivery.records === 1 && $json.body.delivery.receipt === 'ACK-1' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Require the exact receipt for this fictional receiver."
+    },
+    {
+      "id": "48039fdd-8aad-4f7f-8e9f-2f35227505cc",
+      "name": "Verified handoff",
+      "position": [
+        3230,
+        -230
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1b419c8e-f08f-4b84-bde0-96b0dab28d10",
+              "name": "route",
+              "type": "string",
+              "value": "={{ 'verified' }}"
+            },
+            {
+              "id": "8b3a8ded-8ced-4829-85f0-89ce49574654",
+              "name": "scenario",
+              "type": "string",
+              "value": "={{ $json.body.scenario }}"
+            },
+            {
+              "id": "7d81f934-aca4-4816-8b53-7b898961dc3f",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.body.status }}"
+            },
+            {
+              "id": "9a51afb4-5738-4277-abf5-131edb603f37",
+              "name": "checks",
+              "type": "number",
+              "value": "={{ $json.body.passed }}"
+            },
+            {
+              "id": "53067c32-460b-4a82-b1a0-658f859170ca",
+              "name": "packetRetired",
+              "type": "number",
+              "value": "={{ $json.body.retired }}"
+            },
+            {
+              "id": "ea8af193-e9e6-4c40-bf74-45cf430ecc8a",
+              "name": "submissions",
+              "type": "number",
+              "value": "={{ $json.body.delivery.submissions }}"
+            },
+            {
+              "id": "cd6f1f88-23a1-41ca-b5e7-6fb46fe49162",
+              "name": "lookups",
+              "type": "number",
+              "value": "={{ $json.body.delivery.lookups }}"
+            },
+            {
+              "id": "9235e59a-b620-40e5-a291-b898e75408de",
+              "name": "stored",
+              "type": "number",
+              "value": "={{ $json.body.delivery.records }}"
+            },
+            {
+              "id": "02d625a3-8191-4114-b2c6-78507b1acfd9",
+              "name": "receipt",
+              "type": "string",
+              "value": "={{ $json.body.delivery.receipt ?? 'none' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      },
+      "notes": "A local run summary only. No records, emails or notifications leave this workflow."
+    },
+    {
+      "id": "ee6e29aa-9a6d-4cc3-b98b-57626e835457",
+      "name": "Wrong batch?",
+      "position": [
+        3230,
+        90
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b85a181a-5374-43ea-9f2f-b43444cb4703",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.schema === 'northline-launch/v1' && $json.body.status === 'quarantined' && $json.body.delivery?.state === 'mismatch' && $json.body.delivery.receipt === null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "The receiver saved a record but the reply refers to another batch."
+    },
+    {
+      "id": "670a30bf-cc80-4df1-852b-8d9d90ea0187",
+      "name": "Hold for reconciliation",
+      "position": [
+        3460,
+        -10
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b3cde3cc-b5bc-4e3c-8efd-477361146620",
+              "name": "route",
+              "type": "string",
+              "value": "={{ 'investigate' }}"
+            },
+            {
+              "id": "9e139351-4785-4cac-b796-39ebeb5aa010",
+              "name": "scenario",
+              "type": "string",
+              "value": "={{ $json.body.scenario }}"
+            },
+            {
+              "id": "32c533e6-0ad1-4b7a-bbbd-753390136d22",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.body.status }}"
+            },
+            {
+              "id": "8b6a054d-6b0c-4b64-9875-7cdf3f536ca3",
+              "name": "checks",
+              "type": "number",
+              "value": "={{ $json.body.passed }}"
+            },
+            {
+              "id": "3b772db3-45f2-49e8-875e-32c547d2eab6",
+              "name": "packetRetired",
+              "type": "number",
+              "value": "={{ $json.body.retired }}"
+            },
+            {
+              "id": "07c80ed7-f258-4935-a2e5-07f937f5eb66",
+              "name": "submissions",
+              "type": "number",
+              "value": "={{ $json.body.delivery.submissions }}"
+            },
+            {
+              "id": "355448d7-7746-4c8e-9f63-57a317d72888",
+              "name": "lookups",
+              "type": "number",
+              "value": "={{ $json.body.delivery.lookups }}"
+            },
+            {
+              "id": "13568edc-419c-499a-95be-e150e901c548",
+              "name": "stored",
+              "type": "number",
+              "value": "={{ $json.body.delivery.records }}"
+            },
+            {
+              "id": "2847230d-59aa-446f-858d-2a4bf6557a18",
+              "name": "receipt",
+              "type": "string",
+              "value": "={{ $json.body.delivery.receipt ?? 'none' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "stripBinary": true
+        }
+      },
+      "notes": "A local run summary only. No records, emails or notifications leave this workflow."
+    },
+    {
+      "id": "01029a19-2f96-4b5b-a613-364fc7c343e0",
+      "name": "Replay same event",
+      "position": [
+        3460,
+        240
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "Could not verify the checkpoint. Stop and inspect the local service."
+      }
+    }
+  ],
+  "connections": {
+    "Run example": {
+      "main": [
+        [
+          {
+            "node": "Lose the reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lose the reply": {
+      "main": [
+        [
+          {
+            "node": "Reconcile payroll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive rehearsal": {
+      "main": [
+        [
+          {
+            "node": "Reconcile payroll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile payroll": {
+      "main": [
+        [
+          {
+            "node": "Review meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review meeting": {
+      "main": [
+        [
+          {
+            "node": "Verify policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify policy": {
+      "main": [
+        [
+          {
+            "node": "Recheck packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recheck packet": {
+      "main": [
+        [
+          {
+            "node": "Valid checkpoint?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid checkpoint?": {
+      "main": [
+        [
+          {
+            "node": "All checks current?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Do not queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All checks current?": {
+      "main": [
+        [
+          {
+            "node": "Submit notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit notice": {
+      "main": [
+        [
+          {
+            "node": "Receipt uncertain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receipt uncertain?": {
+      "main": [
+        [
+          {
+            "node": "Find receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verified receipt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find receipt": {
+      "main": [
+        [
+          {
+            "node": "Confirmed missing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed missing?": {
+      "main": [
+        [
+          {
+            "node": "Retry once",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verified receipt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry once": {
+      "main": [
+        [
+          {
+            "node": "Verified receipt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verified receipt?": {
+      "main": [
+        [
+          {
+            "node": "Verified handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wrong batch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wrong batch?": {
+      "main": [
+        [
+          {
+            "node": "Hold for reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replay same event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 60
+  }
+}

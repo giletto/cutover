@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-module.exports = async (page, { audit, download }) => {
+module.exports = async (page, { audit, download, mobile }) => {
   const read = (selector) => page.locator(selector).innerText();
   const click = (s) => page.click(s);
   assert.equal(await read('#issueCount'), '4');
@@ -37,9 +37,22 @@ module.exports = async (page, { audit, download }) => {
     (await download(page, '#receipt')).history.map((e) => e.actor),
     ['iris', 'noa', 'alex'],
   );
+  await click('#deliveryStep');
+  assert.match(await read('#delivery'), /Receipt required/);
+  assert.match(await read('#delivery'), /1 submitted · 0 checked · 1 stored/);
+  await audit(page, 'delivery lookup');
+  await click('#deliveryStep');
+  assert.match(await read('#delivery'), /Receipt verified · ACK-1/);
+  assert.match(await read('#delivery'), /1 submitted · 1 checked · 1 stored/);
+  assert.equal(await page.locator('#deliveryStep').count(), 0);
+  const receipt = await download(page, '#receipt');
+  assert.equal(receipt.delivery.state, 'confirmed');
+  assert.equal(receipt.delivery.writes, 1);
+  assert.doesNotMatch(JSON.stringify(receipt.delivery), /E1044|Santos|deductions|roster/);
   await click('#prior');
   assert.equal(await read('#reviewState'), 'Replaced');
   await click('#replacement');
+  assert.match(await read('#delivery'), /Receipt verified/);
   await page.keyboard.press('Escape');
   assert.equal(await read('#issueCount'), '0');
   await click('#next');
@@ -82,4 +95,6 @@ module.exports = async (page, { audit, download }) => {
   await click('#inputs button');
   assert.equal(await read('#reviewState'), 'Operations check');
   await audit(page, 'replacement');
+  await page.keyboard.press('Escape');
+  await require('./launch.cjs')(page,{mobile,audit,download});
 };

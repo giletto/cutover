@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Run a fictional benefits launch across Cutover, Afterword and Briefbase. Reconcile payroll, confirm commitments and test recovery after a lost acknowledgement.">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+  <title>Launch room · Northline benefits rollout</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="room.css">
+  <script defer src="../src/engine.js"></script>
+  <script defer src="../src/demo.js"></script>
+  <script defer src="../src/launch.js"></script>
+  <script defer src="../src/review.js"></script>
+  <script defer src="../src/delivery.js"></script>
+  <script defer src="partners.js"></script>
+  <script defer src="fixtures.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="room.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg aria-hidden="true" width="33" height="33" viewBox="0 0 34 34">
+        <rect width="34" height="34" rx="9" fill="#133f37"/>
+        <path d="M7 8h3c6 0 5 9 11 9h6M7 17h20M7 26h3c6 0 5-9 11-9" stroke="#baf6c7" stroke-width="2.4" fill="none"/>
+        <path d="m22 12 5 5-5 5" stroke="#fff" stroke-width="2.4" fill="none"/>
+      </svg>
+      Launch room
+    </div>
+    <span class="brand-note">Operations rehearsal</span>
+    <nav aria-label="Resources">
+      <button class="link" id="help">How to run</button>
+      <a href="https://github.com/giletto/cutover/tree/main/launch" target="_blank" rel="noopener" class="link">GitHub <span data-icon="external"></span></a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <div class="eyebrow">Northline Studio <span>/</span> 01 Jul 2026</div>
+      <h1>Benefits launch</h1>
+    </div>
+    <div class="toolbar">
+      <label class="scenario"><span data-icon="branch"></span>
+        <select id="scenario" aria-label="Launch scenario"></select>
+      </label>
+      <button id="play" class="primary">Run scenario</button>
+      <button class="reset" id="reset" aria-label="Restart scenario" title="Restart scenario"><span data-icon="restart"></span></button>
+    </div>
+  </div>
+  <section class="stage" aria-label="Interactive launch workflow">
+    <div class="head">
+      <div class="stage-label"><span class="led"></span> Workflow</div>
+      <span class="step-tag" id="progress"></span>
+    </div>
+    <div class="diagram">
+      <div class="sources">
+        <button data-node="payroll" class="source">
+          <span class="symbol" data-icon="layers"></span>
+          <span class="node-copy"><strong>Payroll <em>Cutover</em></strong><small id="payrollValue"></small></span>
+          <span class="tag" id="payrollTag"></span>
+        </button>
+        <button data-node="meeting" class="source">
+          <span class="symbol" data-icon="wave"></span>
+          <span class="node-copy"><strong>Follow-ups <em>Afterword</em></strong><small id="meetingValue"></small></span>
+          <span class="tag" id="meetingTag"></span>
+        </button>
+        <button data-node="policy" class="source">
+          <span class="symbol" data-icon="book"></span>
+          <span class="node-copy"><strong>Policy <em>Briefbase</em></strong><small id="policyValue"></small></span>
+          <span class="tag" id="policyTag"></span>
+        </button>
+      </div>
+      <svg class="paths" viewBox="0 0 160 260" preserveAspectRatio="none" aria-hidden="true">
+        <path id="payrollPath" d="M0 40 H42 C87 40 61 130 108 130 H160"/>
+        <path id="policyPath" d="M0 220 H42 C87 220 61 130 108 130 H160"/>
+        <path id="meetingPath" d="M0 130H160"/>
+      </svg>
+      <button class="target gate" data-node="gate">
+        <span class="ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle pathLength="300" cx="50" cy="50" r="44"/>
+            <circle pathLength="300" cx="50" cy="50" r="44" class="segments" id="arc"/>
+          </svg>
+          <span><b id="passCount">0</b><span> / 3</span></span>
+        </span>
+        <strong id="gateTitle">On hold</strong>
+        <small id="gateValue">Launch checks</small>
+      </button>
+      <svg class="paths final-path" viewBox="0 0 120 50" preserveAspectRatio="none" aria-hidden="true">
+        <path id="deliveryPath" d="M0 25 H120"/>
+      </svg>
+      <button class="target delivery" data-node="delivery">
+        <span class="paper" id="receiptIcon" data-icon="receipt"></span>
+        <strong id="deliveryTitle">Waiting</strong>
+        <small id="deliveryValue">Receiver receipt</small>
+      </button>
+    </div>
+    <div class="step-bar">
+      <div>
+        <span id="stepLead"></span>
+        <p id="stepHint"></p>
+      </div>
+      <div class="next-group">
+        <select id="choice" aria-label="Decision for this step" hidden></select>
+        <button id="advance">Next step</button>
+      </div>
+    </div>
+  </section>
+  <div class="data-note">
+    <span>Fictional data and reviewers. No messages or payroll changes.</span>
+    <div class="receiptTools">
+      <button class="link" id="verify"><span data-icon="check"></span>Verify file</button>
+      <button class="link" id="export"><span data-icon="download"></span>Export receipt</button>
+    </div>
+  </div>
+  <div class="lower">
+    <section class="panel" aria-label="Step evidence">
+      <div class="panel-top">
+        <h2 id="evidenceTitle"></h2>
+        <a class="link" id="openProject" target="_blank" rel="noopener"></a>
+      </div>
+      <div id="evidence"></div>
+    </section>
+    <section class="panel history" aria-labelledby="eventsHeading">
+      <div class="panel-top">
+        <h2 id="eventsHeading">Run history</h2>
+        <span class="clock" id="clock"></span>
+      </div>
+      <ol id="events" aria-label="Events, newest first" tabindex="0"></ol>
+    </section>
+  </div>
+  <footer>
+    <span>Explore each workflow</span>
+    <a href="../index.html" data-project="cutover">Cutover ↗</a>
+    <a href="https://giletto.github.io/afterword/" data-project="afterword">Afterword ↗</a>
+    <a href="https://giletto.github.io/briefbase/" data-project="briefbase">Briefbase ↗</a>
+  </footer>
+</main>
+<div id="announcement" role="status" class="sr"></div>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="panel-top"><h2 id="guideTitle">Run a launch</h2><button class="close" aria-label="Close guide">×</button></div>
+  <p>Northline needs to correct payroll, agree on meeting actions and settle two conflicting benefit amounts. Check all three before preparing a launch packet.</p>
+  <h3>Watch a scenario</h3>
+  <p>Run scenario plays the fictional reviewers’ decisions. Pause to inspect a step. The clock advances one simulated minute per event.</p>
+  <h3>Take a step yourself</h3>
+  <p>Use the button below the diagram to advance once. Choose a meeting owner or policy amount when prompted. Select any node or history entry to inspect the current evidence for that workflow.</p>
+  <h3>Test a failure</h3>
+  <p>Change scenarios to start a new run. A lost reply needs a receipt lookup. A wrong receipt stops delivery. Revised notes, a revoked policy or lost access retire the staged packet.</p>
+  <p>Export the receipt before switching scenarios. Verify file replays your decisions on this device. Load this run resumes a verified receipt or a handoff from the n8n review branch.</p>
+</dialog>
+<dialog id="fileCheck" aria-labelledby="fileHeading">
+  <div class="panel-top"><h2 id="fileHeading">Verify a receipt</h2><button class="close" aria-label="Close verification">×</button></div>
+  <p>Choose an exported JSON receipt or a Return for review file from n8n. Verification runs locally. Loading a verified file replaces your current rehearsal.</p>
+  <label for="receiptFile">Launch receipt · 64 KiB maximum</label>
+  <input id="receiptFile" type="file" accept=".json,application/json">
+  <p id="fileResult" role="status"></p>
+  <button id="loadRun" class="primary" hidden>Load this run</button>
+  <p class="fine">A match shows that the recorded decisions reproduce the result. It cannot authenticate a reviewer or prove who created the file.</p>
+</dialog>
+<noscript>Enable JavaScript to run this local exercise.</noscript>
+</body>
+</html>

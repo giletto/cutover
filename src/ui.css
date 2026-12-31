@@ -143,6 +143,7 @@ nav a {
 }
 nav a[aria-current],
 nav a:hover,
+.sandbox:hover,
 .code:hover {
   color: var(--accent);
 }
@@ -967,6 +968,11 @@ dialog::backdrop {
     display: none;
   }
 }
+#delivery { border-block: 1px solid var(--line); margin: 22px 0; padding: 18px 0; }
+.delivery-result { padding: 12px 14px 6px; margin-top: 12px; background: var(--pale); border-radius: 10px; }
+.delivery-result b { color: #392f79; }
+#delivery .audit { font-size: 14px; }
+#openDelivery { margin-bottom: 8px; width: 100%; }
 .approval-strip {
   display: flex;
   justify-content: space-between;

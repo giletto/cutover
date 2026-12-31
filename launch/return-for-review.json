@@ -1,0 +1,103 @@
+{
+  "route": "review",
+  "scenario": "revision",
+  "status": "hold",
+  "checks": 2,
+  "packetRetired": 1,
+  "submissions": 0,
+  "lookups": 0,
+  "stored": 0,
+  "receipt": "none",
+  "checkpoint": {
+    "schema": "northline-launch/v1",
+    "scenario": "revision",
+    "asOf": "2026-07-01",
+    "commands": [
+      {
+        "code": "correct"
+      },
+      {
+        "code": "verify"
+      },
+      {
+        "code": "sign"
+      },
+      {
+        "code": "assign",
+        "option": 0
+      },
+      {
+        "code": "scan"
+      },
+      {
+        "code": "propose",
+        "option": 0
+      },
+      {
+        "code": "approve"
+      },
+      {
+        "code": "stage"
+      },
+      {
+        "code": "revision"
+      }
+    ],
+    "status": "hold",
+    "passed": 2,
+    "packet": null,
+    "retired": 1,
+    "payroll": {
+      "initialIssues": 20,
+      "initialNetCents": -6000,
+      "issues": 0,
+      "netCents": 0,
+      "approvals": [
+        "pending",
+        "verified",
+        "approved"
+      ]
+    },
+    "meeting": {
+      "revision": 2,
+      "state": "pending",
+      "active": 2,
+      "unassigned": 0,
+      "corrected": 1,
+      "modified": 0,
+      "omitted": 0,
+      "withdrawn": 0,
+      "protectedLines": [],
+      "flaggedLines": [],
+      "reviewer": null,
+      "approvedAt": null,
+      "confirmedWithdrawals": 0,
+      "privacyReviewed": false
+    },
+    "reminders": {
+      "revision": 2,
+      "approved": false,
+      "asOf": "2026-07-01",
+      "waiting": 0,
+      "due": 0,
+      "overdue": 0,
+      "done": 0,
+      "paused": 3,
+      "retired": 0
+    },
+    "policy": {
+      "status": "active",
+      "citations": [
+        "P01",
+        "D01"
+      ]
+    },
+    "delivery": {
+      "state": "waiting",
+      "receipt": null,
+      "submissions": 0,
+      "lookups": 0,
+      "records": 0
+    }
+  }
+}

@@ -3,6 +3,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { createHash, randomUUID } = require('node:crypto');
 const { envelope, reconcile, report, handoff, fields, check, population } = require('./engine');
 const { submit, decide, ReviewError } = require('./review');
+const Delivery = require('./delivery');
 
 class Conflict extends Error {}
 const hash = (data) => createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -28,6 +29,9 @@ function openStore(filename, { clock = now, compare = reconcile } = {}) {
       prior_run TEXT UNIQUE REFERENCES batches(run_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS batch_period ON batches(client,period);
+    CREATE TABLE IF NOT EXISTS deliveries (
+      run_id TEXT PRIMARY KEY REFERENCES batches(run_id), job TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS decisions (
       run_id TEXT NOT NULL REFERENCES batches(run_id), step INTEGER NOT NULL,
       entry TEXT NOT NULL, PRIMARY KEY(run_id,step)
@@ -180,7 +184,24 @@ function openStore(filename, { clock = now, compare = reconcile } = {}) {
     append(row.run_id, log.length + 1, entry);
     return { eventId: report.eventId, step: log.length + 1, ...entry };
   }
+  function delivery(eventId, action, revision, result) {
+    const row = db.prepare(`SELECT r.run_id, r.report, d.job FROM runs r
+      JOIN outbox o USING(run_id) LEFT JOIN deliveries d USING(run_id) WHERE r.event_id=?`).get(eventId);
+    if (!row) throw new Conflict('An approved handoff is required.');
+    const ticket = Delivery.notice(JSON.parse(row.report), history(row.run_id));
+    const job = row.job ? JSON.parse(row.job) : Delivery.start(ticket);
+    if (!Delivery.same(ticket, job.ticket)) throw new Conflict('Stored delivery differs from the approval.');
+    if (action === 'read') return job;
+    if (job.log.length !== revision) throw new Conflict('Another worker advanced this delivery. Read it again.');
+    const next = action === 'claim' ? Delivery.claim(job) : Delivery.settle(job, result);
+    db.prepare(`INSERT INTO deliveries(run_id, job) VALUES(?,?)
+      ON CONFLICT(run_id) DO UPDATE SET job=excluded.job`).run(row.run_id, JSON.stringify(next));
+    return next;
+  }
   return {
+    delivery: (id) => transaction(() => delivery(id,'read')),
+    claim: (id, revision) => transaction(() => delivery(id,'claim',revision)),
+    settle: (id, revision, result) => transaction(() => delivery(id,'settle',revision,result)),
     run(input, client) {
       return transaction(() => {
         const { runId, snapshot, routing, replayed } = record(input, client);

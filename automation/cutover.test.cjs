@@ -59,20 +59,21 @@ async function walk(graph, entry, body, request = {}) {
   assert.fail('Unexpected cycle');
 }
 
-async function fixture(t, adapt = store => store) {
+async function fixture(t, adapt = store => store, template = flow) {
   const store = openStore(':memory:');
   const server = createServer(adapt(store));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(() => { store.close(); resolve(); })));
   const run = (body, request) => {
-    const graph = structuredClone(flow);
+    const graph = structuredClone(template);
     for (const { type, parameters } of graph.nodes) {
       if (type !== 'n8n-nodes-base.httpRequest') continue;
-      assert.match(parameters.url, /^http:\/\/127\.0\.0\.1:4317\/api\/(runs|outbox)$/);
+      assert.match(parameters.url, /^http:\/\/127\.0\.0\.1:4317\/api\/(runs|outbox|rehearsal\/(payroll|meeting|policy|stage|submit|lookup|retry))$/);
       parameters.url = parameters.url.replace(':4317/', ':' + server.address().port + '/');
     }
-    return execute(graph, body ? 'Receive launch' : 'Run example', body, request);
+    const start = graph.nodes.find(n => n.type.endsWith(body ? '.webhook' : '.manualTrigger'));
+    return execute(graph, start.name, body, request);
   };
   return { store, run, server };
 }
@@ -209,3 +210,82 @@ if (process.env.CUTOVER_ENGINE_DIR) {
     assert.equal(store.audit().length, 1);
   });
 }
+
+const rehearsal = require('./launch.json');
+test('launch exercise graph is local, bounded and has only reachable nodes', () => {
+  assert.equal(rehearsal.active,false);
+  assert.equal(rehearsal.settings.saveManualExecutions,false);
+  assert.equal(rehearsal.settings.saveDataSuccessExecution,'none');
+  assert.equal(rehearsal.settings.saveDataErrorExecution,'none');
+  const nodes = new Map(rehearsal.nodes.map(n=>[n.name,n]));
+  const seen = new Set();
+  function visit(name, stack=[]) {
+    assert.ok(nodes.has(name));
+    assert.ok(!stack.includes(name),'No unbounded cycles');
+    seen.add(name);
+    for (const link of rehearsal.connections[name]?.main.flat() || []) visit(link.node,[...stack,name]);
+  }
+  for (const n of rehearsal.nodes) {
+    assert.equal(n.credentials,undefined);
+    if (n.type.endsWith('.webhook') || n.type.endsWith('.manualTrigger')) visit(n.name);
+    if (n.type.endsWith('.webhook')) assert.equal(n.parameters.options.ipWhitelist,'127.0.0.1,::1,::ffff:127.0.0.1');
+    if (n.type.endsWith('.httpRequest')) {
+      assert.equal(n.maxTries,2);
+      assert.equal(n.parameters.options.redirect.redirect.followRedirects,false);
+      assert.equal(n.parameters.options.timeout,5000);
+    }
+  }
+  assert.equal(seen.size,rehearsal.nodes.length);
+});
+
+test('the combined manual n8n run looks up a lost reply without writing to live operator tables', async t=>{
+  const {run,store} = await fixture(t,undefined,rehearsal);
+  const result = await run();
+  assert.equal(result.node,'Verified handoff');
+  assert.deepEqual(result.receipt,{route:'verified',scenario:'lost',status:'verified',checks:3,packetRetired:0,
+    submissions:1,lookups:1,stored:1,receipt:'ACK-1'});
+  assert.deepEqual(store.audit(),[]);
+});
+
+test('combined n8n late changes retire the packet and return for review before submission', async t=>{
+  const {run} = await fixture(t,undefined,rehearsal);
+  for(const scenario of ['revision','access','revoked']){
+    const result = await run({scenario});
+    assert.equal(result.node,'Return for review');
+    const {fromFile, next, inspect, advance} = require('../launch/engine');
+    const replay = fromFile(result.receipt);
+    assert.equal(replay.scenario,scenario);
+    assert.equal(result.receipt.submissions,0);
+    assert.equal(result.receipt.packetRetired,1);
+    assert.equal(next(replay).code, {revision:'withdraw',access:'restore',revoked:'propose'}[scenario]);
+    for (let i=0; i<8 && next(replay); i++) {
+      const {code,options} = next(replay);
+      advance(replay,options.length ? {code,choice:options[0]} : {code});
+    }
+    assert.equal(inspect(replay).status,'verified');
+    assert.equal(replay.receipts.size,1);
+  }
+});
+
+test('the combined n8n retry branch requires a confirmed absence, and wrong receipts never report success', async t=>{
+  const {run} = await fixture(t,undefined,rehearsal);
+  const clean = await run({scenario:'clean'});
+  assert.equal(clean.receipt.lookups,0);
+  assert.equal(clean.receipt.submissions,1);
+  const retry = await run({scenario:'outage'});
+  assert.equal(retry.receipt.submissions,2);
+  assert.equal(retry.receipt.lookups,1);
+  assert.equal(retry.receipt.stored,1);
+  const wrong = await run({scenario:'mismatch'});
+  assert.equal(wrong.node,'Hold for reconciliation');
+  assert.equal(wrong.receipt.status,'quarantined');
+  assert.equal(wrong.receipt.receipt,'none');
+  assert.equal(wrong.receipt.submissions,1);
+});
+
+test('the launch webhook refuses caller-defined approvals, unknown cases and browser-origin submissions', async t=>{
+  const {run} = await fixture(t,undefined,rehearsal);
+  assert.equal((await run({scenario:'lost',actor:'alex'})).node,'Do not queue');
+  assert.equal((await run({scenario:'unsupported'})).node,'Do not queue');
+  assert.equal((await run({scenario:'lost'},{headers:{origin:'http://example.test'}})).node,'Do not queue');
+});

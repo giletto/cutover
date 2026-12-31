@@ -1,0 +1,11 @@
+{
+  "afterword/src/privacy.js": "0420180a94d08ca5d48f2b7f05a325def739a5af65e883b4517a474ef0ca6958",
+  "afterword/src/workflow.js": "4be7814f4207a5ddc713fd7d8337d42c12c02317143e6d4e1cb58312a8b3948e",
+  "afterword/src/followups.js": "3af72fedd9a20780e000b65e3cf34de07052f80d3dd4eb5a83c74197c1c8bf7b",
+  "afterword/src/launch.js": "afb833277b4f115306eb153e3b74426a473d55018e4521ea78205efe06e8c778",
+  "briefbase/src/policy.js": "27e01626f014f836f60ab77f22e677385e8a6cb7cdc872aed5fd3b803a6f9152",
+  "briefbase/src/sync.js": "bd97b6f5c4704944df5a2c96bf6da8234bcc290372e56528162bc2c46c9fe667",
+  "briefbase/src/records.js": "ca17af553f428faceb57cf6071562f08b28d3de345528a35a6942989e2962ff4",
+  "briefbase/src/triage.js": "77c5973598e4b55f4017de4a5e609cdf04a65e5f1c124992a8dd7988c0282d20",
+  "partners.js": "7996561da8a005d49f94cff37886ad65ec448b04d2fde1c7e6131463cd7f7241"
+}
