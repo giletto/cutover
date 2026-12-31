@@ -89,6 +89,16 @@ module.exports = async (page, { landing, mobile, audit, download }) => {
   await audit(page, 'recovered after confirmed absence');
   await page.click('#recording');
   await page.waitForSelector('#movie');
+  // Video metadata may arrive before the poster. Navigating at that point
+  // can cancel an image response that is still on its way from Pages.
+  await page.waitForLoadState('load');
+  const dimensions = await page.locator('#movie').evaluate(async (video) => {
+    const image = new Image();
+    image.src = video.poster;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  assert.deepEqual(dimensions, [1440, 900]);
   await page.waitForFunction(() => document.querySelector('#movie').readyState >= 1);
   assert.deepEqual(
     await page.locator('#movie').evaluate((video) => [video.duration, video.videoWidth, video.videoHeight]),
@@ -97,7 +107,10 @@ module.exports = async (page, { landing, mobile, audit, download }) => {
   assert.equal(await page.locator('#transcript li').count(), 9);
   await go(new URL('watch.html?chapter=afterword', base).href);
   await page.waitForSelector('[data-chapter="afterword"][aria-current="true"]');
-  assert.equal(await page.locator('#movie').evaluate((v) => v.paused && v.currentTime === 47), true);
+  await page.waitForFunction(() => {
+    const v = document.querySelector('#movie');
+    return v.paused && !v.seeking && v.readyState >= 2 && v.currentTime === 47;
+  });
   for (const [time, link] of [
     [39, 'variance'],
     [47, 'model'],
